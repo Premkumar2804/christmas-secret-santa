@@ -41,7 +41,7 @@ export async function POST(req: Request) {
       selection_opens_at: utc(v.selectionOpensAt), selection_closes_at: utc(v.selectionClosesAt),
       profile_lock_at: utc(v.profileLockAt), created_by: user.id,
     }).select("id").single();
-    if (error || !ev) return json({ error: "Could not create the event. Check the dates." }, 400);
+    if (error || !ev) return json({ error: `Could not create the event: ${error?.message ?? "Check the dates."}` }, 400);
 
     const rest = await Promise.all([
       db.from("event_admins").insert({ event_id: ev.id, user_id: user.id, role: "owner" }),
