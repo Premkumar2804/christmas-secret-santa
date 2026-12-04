@@ -38,7 +38,7 @@ export async function GET(req: Request) {
       db.from("event_settings").select("*").eq("event_id", ev.id).maybeSingle(),
       db
         .from("gift_selections")
-        .select("id, gift_id, selected_at, name_first_viewed_at, gift_numbers!inner(number)")
+        .select("id, gift_id, selected_at, name_first_viewed_at, delivery_status, delivery_note, delivery_updated_at, gift_numbers!inner(number)")
         .eq("event_id", ev.id)
         .eq("giver_participant_id", part.participantId)
         .maybeSingle(),
@@ -126,12 +126,17 @@ export async function GET(req: Request) {
           finalized: Boolean(ev.finalized_at),
           selectionOpen: ev.selection_open,
           profileLockAt: ev.profile_lock_at,
+          deliveryReminderMessage: ev.delivery_reminder_message,
+          deliveryReminderSentAt: ev.delivery_reminder_sent_at,
         },
         selection: selection
           ? {
               giftNumber,
               selectedAt: selection.selected_at,
               nameFirstViewedAt: selection.name_first_viewed_at,
+              deliveryStatus: selection.delivery_status,
+              deliveryNote: selection.delivery_note,
+              deliveryUpdatedAt: selection.delivery_updated_at,
             }
           : null,
         schedule: {

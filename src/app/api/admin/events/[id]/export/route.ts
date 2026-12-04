@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         db.from("events").select("name").eq("id", id.data).maybeSingle(),
         db.from("event_participants").select("id, user_id, status, registered_at").eq("event_id", id.data),
         db.from("gift_numbers").select("id, number").eq("event_id", id.data).order("number", { ascending: true }),
-        db.from("gift_selections").select("gift_id, giver_participant_id, selected_at, name_first_viewed_at").eq("event_id", id.data),
+        db.from("gift_selections").select("gift_id, giver_participant_id, selected_at, name_first_viewed_at, delivery_status, delivery_note, delivery_updated_at").eq("event_id", id.data),
         db.from("gift_assignments").select("gift_id, recipient_participant_id").eq("event_id", id.data),
       ]);
 
@@ -69,6 +69,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
           "Selected Gift #": sel ? giftById.get(sel.gift_id) ?? "" : "Pending",
           "Selected At (UTC)": sel?.selected_at ?? "",
           "Reveal Viewed At (UTC)": sel?.name_first_viewed_at ?? "",
+          "Delivery Status": sel ? sel.delivery_status : "Pending",
+          "Delivery Note": sel?.delivery_note ?? "",
+          "Delivery Updated At (UTC)": sel?.delivery_updated_at ?? "",
         };
       });
     } else if (type === "assignments") {

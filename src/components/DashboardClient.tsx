@@ -29,11 +29,16 @@ interface DashboardData {
       timezone: string;
       finalized: boolean;
       selectionOpen: boolean;
+      deliveryReminderMessage: string | null;
+      deliveryReminderSentAt: string | null;
     };
     selection: {
       giftNumber: number | null;
       selectedAt: string;
       nameFirstViewedAt: string | null;
+      deliveryStatus: "pending" | "shipped" | "delivered";
+      deliveryNote: string | null;
+      deliveryUpdatedAt: string | null;
     } | null;
     schedule: {
       nameRevealMode: string;
@@ -70,6 +75,9 @@ export function DashboardClient() {
   const [revealStage, setRevealStage] = useState<RevealStage>("closed");
   const [showConfetti, setShowConfetti] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [deliveryNote, setDeliveryNote] = useState("");
+  const [deliveryBusy, setDeliveryBusy] = useState(false);
+  const [deliveryMsg, setDeliveryMsg] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -136,6 +144,29 @@ export function DashboardClient() {
   async function signOut() {
     await browserClient().auth.signOut();
     location.assign("/");
+  }
+
+  async function updateDeliveryStatus(status: "pending" | "shipped" | "delivered") {
+    if (!data?.participation?.event.id) return;
+    setDeliveryBusy(true);
+    setDeliveryMsg(null);
+    const res = await fetch("/api/dashboard/delivery-status", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        eventId: data.participation.event.id,
+        status,
+        note: deliveryNote.trim() || data.participation.selection?.deliveryNote || undefined,
+      }),
+    });
+    setDeliveryBusy(false);
+    if (res.ok) {
+      setDeliveryMsg(`Delivery status updated to "${status}".`);
+      await loadDashboard();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      setDeliveryMsg(err.error ?? "Could not update delivery status.");
+    }
   }
 
   const part = data?.participation;
@@ -355,21 +386,79 @@ export function DashboardClient() {
                   )}
                 </div>
               ) : (
-                <div className="mt-3 space-y-2 rounded-xl border border-gold/30 bg-white/5 p-4 text-sm">
-                  {rec?.name && <p className="font-semibold text-gold">{rec.name}</p>}
-                  <p className="text-snow/90">{rec?.address}</p>
-                  <p className="text-snow/80">
-                    {rec?.city}, {rec?.state} — {rec?.postalCode}
-                  </p>
-                  <p className="text-snow/70">{rec?.country}</p>
-                  <div className="mt-2 flex items-center gap-2 border-t border-white/10 pt-2 text-xs">
-                    <Phone className="h-3.5 w-3.5 text-gold" />
-                    {reveal.phoneRevealed && rec?.phone ? (
-                      <span className="text-snow">{rec.phone}</span>
-                    ) : (
-                      <span className="text-snow/55">Phone number locked by organizer</span>
-                    )}
+                <div className="mt-3 space-y-3">
+                  <div className="space-y-2 rounded-xl border border-gold/30 bg-white/5 p-4 text-sm">
+                    {rec?.name && <p className="font-semibold text-gold">{rec.name}</p>}
+                    <p className="text-snow/90">{rec?.address}</p>
+                    <p className="text-snow/80">
+                      {rec?.city}, {rec?.state} — {rec?.postalCode}
+                    </p>
+                    <p className="text-snow/70">{rec?.country}</p>
+                    <div className="mt-2 flex items-center gap-2 border-t border-white/10 pt-2 text-xs">
+                      <Phone className="h-3.5 w-3.5 text-gold" />
+                      {reveal.phoneRevealed && rec?.phone ? (
+                        <span className="text-snow">{rec.phone}</span>
+                      ) : (
+                        <span className="text-snow/55">Phone number locked by organizer</span>
+                      )}
+                    </div>
                   </div>
+
+                  {/* Delivery Reminder Banner */}
+                  {sel && sel.deliveryStatus !== "delivered" && (
+                    <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3.5 text-xs text-amber-100">
+                      <p className="font-semibold text-gold">Delivery Reminder</p>
+                      <p className="mt-1 text-snow/85">
+                        {part.event.deliveryReminderMessage ??
+                          `Please ship or hand-deliver your Secret Santa gift before ${part.event.celebrationDate} and update your status below.`}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Delivery Status Tracker */}
+                  {sel && (
+                    <div className="space-y-2.5 rounded-xl border border-gold/25 bg-white/5 p-4 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-gold">Your Delivery Status</span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                            sel.deliveryStatus === "delivered"
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : sel.deliveryStatus === "shipped"
+                                ? "bg-amber-500/20 text-amber-300"
+                                : "bg-white/10 text-snow/70"
+                          }`}
+                        >
+                          {sel.deliveryStatus}
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder={sel.deliveryNote || "Optional tracking / courier note..."}
+                        value={deliveryNote}
+                        onChange={(e) => setDeliveryNote(e.target.value)}
+                        className="w-full rounded-lg border border-gold/30 bg-midnight px-3 py-1.5 text-xs text-snow outline-none focus:border-gold"
+                      />
+                      <div className="grid grid-cols-3 gap-2">
+                        {(["pending", "shipped", "delivered"] as const).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={deliveryBusy}
+                            onClick={() => updateDeliveryStatus(st)}
+                            className={`rounded-lg py-1.5 text-xs font-medium capitalize transition disabled:opacity-50 ${
+                              sel.deliveryStatus === st
+                                ? "bg-gold text-midnight font-semibold"
+                                : "border border-gold/30 text-snow/80 hover:border-gold hover:text-gold"
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </div>
+                      {deliveryMsg && <p className="text-[11px] text-gold">{deliveryMsg}</p>}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

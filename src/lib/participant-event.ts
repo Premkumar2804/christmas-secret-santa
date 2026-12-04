@@ -18,6 +18,8 @@ export interface ActiveParticipation {
     selection_closes_at: string | null;
     profile_lock_at: string | null;
     finalized_at: string | null;
+    delivery_reminder_message: string | null;
+    delivery_reminder_sent_at: string | null;
   };
 }
 
@@ -33,7 +35,7 @@ export async function getActiveParticipation(
   let q = db
     .from("event_participants")
     .select(
-      "id, event_id, status, registered_at, events!inner(id, name, description, celebration_date, timezone, registration_open, selection_open, selection_opens_at, selection_closes_at, profile_lock_at, finalized_at)",
+      "id, event_id, status, registered_at, events!inner(id, name, description, celebration_date, timezone, registration_open, selection_open, selection_opens_at, selection_closes_at, profile_lock_at, finalized_at, delivery_reminder_message, delivery_reminder_sent_at)",
     )
     .eq("user_id", userId)
     .eq("status", "registered");
