@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     const [{ data: profile }, part] = await Promise.all([
       db
         .from("profiles")
-        .select("full_name, email, phone, country, state, city, address, postal_code, gift_preferences")
+        .select("full_name, email, phone, country, state, city, address, postal_code, gift_preferences, avatar_url")
         .eq("id", user.id)
         .maybeSingle(),
       getActiveParticipation(user.id, rawEventId),

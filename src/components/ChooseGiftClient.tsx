@@ -8,6 +8,7 @@ import { ArrowLeft, CheckCircle2, Gift, Volume2, VolumeX, Sparkles } from "lucid
 import { ChristmasScene } from "./3d/ChristmasScene";
 import { ChristmasTree } from "./3d/ChristmasTree";
 import { GiftBox3D } from "./3d/GiftBox3D";
+import { FloatingGroupChat } from "./FloatingGroupChat";
 import { playGiftSelectSound, startChristmasSong, stopChristmasSong } from "@/lib/sound";
 
 interface GiftItem {
@@ -284,6 +285,7 @@ export function ChooseGiftClient() {
           </div>
         </div>
       )}
+      {data && <FloatingGroupChat eventId={data.event.id} />}
     </main>
   );
 }

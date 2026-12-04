@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   ShieldAlert,
   ExternalLink,
+  MessageCircle,
 } from "lucide-react";
 
 export interface AdminEventSummary {
@@ -33,6 +34,7 @@ const NAV = [
   { href: "/admin/gifts", label: "Gifts", icon: Gift },
   { href: "/admin/assignments", label: "Assignments", icon: Shuffle },
   { href: "/admin/reveal-settings", label: "Reveal Settings", icon: Clock },
+  { href: "/admin/chat", label: "Group Chat", icon: MessageCircle },
   { href: "/admin/reports", label: "Reports & Export", icon: FileSpreadsheet },
   { href: "/admin/audit-logs", label: "Audit Logs", icon: ShieldAlert },
 ];

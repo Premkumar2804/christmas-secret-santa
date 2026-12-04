@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Gift, Lock, MapPin, Phone, RotateCcw, Sparkles, User, Volume2, VolumeX, LogOut, Send, CheckCircle2, ExternalLink } from "lucide-react";
+import { Gift, Lock, MapPin, Phone, RotateCcw, Sparkles, User, Volume2, VolumeX, LogOut, Send, CheckCircle2, ExternalLink, Camera } from "lucide-react";
 import { ChristmasScene } from "./3d/ChristmasScene";
 import { GiftBox3D, type RevealStage } from "./3d/GiftBox3D";
 import { CountdownTimer } from "./CountdownTimer";
 import { ConfettiBurst } from "./ConfettiBurst";
+import { FloatingGroupChat } from "./FloatingGroupChat";
 import { playRevealFanfare, startChristmasSong, stopChristmasSong } from "@/lib/sound";
 import { browserClient } from "@/lib/supabase/browser";
 
@@ -16,6 +17,7 @@ interface DashboardData {
     email: string;
     city: string;
     state: string;
+    avatar_url?: string | null;
   } | null;
   participation: {
     participantId: string;
@@ -368,9 +370,51 @@ export function DashboardClient() {
             {/* Welcome & Status Card */}
             <div className="rounded-2xl border border-gold/30 bg-midnight/80 p-5 backdrop-blur">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-gold/80">Welcome Back</p>
-                  <h1 className="mt-1 font-display text-2xl text-snow">{data?.profile?.full_name ?? "Participant"}</h1>
+                <div className="flex items-center gap-3">
+                  <label className="group relative cursor-pointer" title="Update profile photo only">
+                    {data?.profile?.avatar_url ? (
+                      <img
+                        src={data.profile.avatar_url}
+                        alt={data.profile.full_name}
+                        className="h-12 w-12 rounded-full border border-gold/60 object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-gold/40 bg-white/5 text-gold">
+                        <User className="h-5 w-5" />
+                      </span>
+                    )}
+                    <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-midnight shadow">
+                      <Camera className="h-3 w-3" />
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const bmp = await createImageBitmap(file);
+                        const c = document.createElement("canvas");
+                        c.width = 128;
+                        c.height = 128;
+                        const ctx = c.getContext("2d");
+                        if (!ctx) return;
+                        const m = Math.min(bmp.width, bmp.height);
+                        ctx.drawImage(bmp, (bmp.width - m) / 2, (bmp.height - m) / 2, m, m, 0, 0, 128, 128);
+                        const avatarUrl = c.toDataURL("image/jpeg", 0.82);
+                        const res = await fetch("/api/profile/avatar", {
+                          method: "POST",
+                          headers: { "content-type": "application/json" },
+                          body: JSON.stringify({ avatarUrl }),
+                        });
+                        if (res.ok) loadDashboard();
+                      }}
+                    />
+                  </label>
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.2em] text-gold/80">Welcome Back</p>
+                    <h1 className="mt-0.5 font-display text-2xl text-snow">{data?.profile?.full_name ?? "Participant"}</h1>
+                  </div>
                 </div>
                 <span className="rounded-full border border-gold/40 bg-xgreen px-3 py-1 text-xs font-medium text-gold">
                   {part.status === "registered" ? "Registered" : part.status}
@@ -674,6 +718,7 @@ export function DashboardClient() {
           </section>
         </div>
       )}
+      {part && <FloatingGroupChat eventId={part.event.id} />}
     </main>
   );
 }
