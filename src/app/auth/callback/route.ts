@@ -1,0 +1,15 @@
+import { NextResponse } from "next/server";
+import { sessionClient } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/safe-redirect";
+
+/** Magic-link landing: exchanges the one-time code for a session cookie, then redirects to a same-site path. */
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const code = url.searchParams.get("code");
+  const next = safeNext(url.searchParams.get("next"));
+  if (code) {
+    const { error } = await sessionClient().auth.exchangeCodeForSession(code);
+    if (!error) return NextResponse.redirect(new URL(next, url.origin));
+  }
+  return NextResponse.redirect(new URL("/login?error=link", url.origin));
+}
