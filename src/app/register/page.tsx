@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/authz";
 import { resolveRegistrationEvent } from "@/lib/events";
 import { adminClient } from "@/lib/supabase/admin";
@@ -8,13 +9,18 @@ export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
 export default async function RegisterPage({ searchParams }: { searchParams: { event?: string } }) {
+  const user = await getSessionUser();
+  if (!user) {
+    const target = searchParams.event ? `/register?event=${encodeURIComponent(searchParams.event)}` : "/register";
+    redirect(`/login?next=${encodeURIComponent(target)}`);
+  }
+
   const ev = await resolveRegistrationEvent(/^[0-9a-f-]{36}$/i.test(searchParams.event ?? "") ? searchParams.event : null);
   const shell = (children: React.ReactNode) => (
     <main className="mx-auto min-h-screen max-w-xl space-y-4 px-6 py-12">{children}</main>
   );
   if (!ev) return shell(<><h1 className="font-display text-3xl text-gold">Registration</h1><p>No event is open for registration right now.</p></>);
 
-  const user = await getSessionUser();
   let registered = false; let prefill: Prefill = {};
   if (user) {
     const db = adminClient();

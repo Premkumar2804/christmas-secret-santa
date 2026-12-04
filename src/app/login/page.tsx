@@ -12,10 +12,8 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [mode, setMode] = useState<"password" | "otp_email" | "otp_code">("password");
   const [msg, setMsg] = useState<string | null>(
-    params.get("error") ? "That sign-in link is invalid or expired. Request a new one." : null,
+    params.get("error") ? "Sign-in failed. Please try again." : null,
   );
   const [busy, setBusy] = useState(false);
 
@@ -27,37 +25,31 @@ function LoginForm() {
       email: email.trim().toLowerCase(),
       password,
     });
-    setBusy(false);
-    if (error) return setMsg(`Sign-in failed: ${error.message}`);
-    location.assign(next);
-  }
+    if (error) {
+      setBusy(false);
+      return setMsg(`Sign-in failed: ${error.message}`);
+    }
 
-  async function sendLink(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setMsg(null);
-    const { error } = await browserClient().auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: { emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
-    });
-    setBusy(false);
-    if (error) return setMsg(`Could not send email: ${error.message}`);
-    setMode("otp_code");
-    setMsg("Check your inbox: click the link, or type the 6-digit code below.");
-  }
+    if (isAdminLogin) {
+      location.assign(next);
+      return;
+    }
 
-  async function verifyOtp(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setMsg(null);
-    const { error } = await browserClient().auth.verifyOtp({
-      email: email.trim().toLowerCase(),
-      token: code.trim(),
-      type: "email",
-    });
-    setBusy(false);
-    if (error) return setMsg(`Invalid code: ${error.message}`);
-    location.assign(next);
+    // First-time login: if not registered for an active event yet, go straight to /register for address setup.
+    try {
+      const res = await fetch("/api/dashboard", { cache: "no-store" });
+      if (res.ok) {
+        const body = await res.json();
+        if (!body.participation) {
+          location.assign("/register");
+          return;
+        }
+      }
+    } catch {
+      // Fallback to `next`
+    }
+
+    location.assign(next === "/register" ? "/dashboard" : next);
   }
 
   /* TEMPORARY HOLD: Google OAuth (uncomment when ready to re-enable)
@@ -85,6 +77,9 @@ function LoginForm() {
         <h1 className="mt-1 font-display text-3xl text-gold">
           {isAdminLogin ? "Admin Login" : "Participant Login"}
         </h1>
+        <p className="mt-1 text-xs text-snow/65">
+          Sign in with the email and password provided by your organizer.
+        </p>
       </div>
 
       {/* TEMPORARY HOLD: Google OAuth button
@@ -98,76 +93,36 @@ function LoginForm() {
       </button>
       */}
 
-      {mode === "password" && (
-        <form onSubmit={signInPassword} className="space-y-3">
-          <label className="block text-sm">
-            Email address
-            <input
-              className={input}
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-            />
-          </label>
-          <label className="block text-sm">
-            Password
-            <input
-              className={input}
-              type="password"
-              required
-              minLength={6}
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
-          </label>
-          <button disabled={busy} className="w-full rounded bg-xred py-2.5 font-medium disabled:opacity-60">
-            {busy ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-      )}
-
-      {mode === "otp_email" && (
-        <form onSubmit={sendLink} className="space-y-3">
-          <label className="block text-sm">
-            Work email
-            <input
-              className={input}
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <button disabled={busy} className="w-full rounded bg-xred py-2.5 font-medium disabled:opacity-60">
-            Email me a sign-in link
-          </button>
-        </form>
-      )}
-
-      {mode === "otp_code" && (
-        <form onSubmit={verifyOtp} className="space-y-3">
-          <label className="block text-sm">
-            6-digit code
-            <input
-              className={input}
-              inputMode="numeric"
-              pattern="[0-9]{6,8}"
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          </label>
-          <button disabled={busy} className="w-full rounded bg-xred py-2.5 font-medium disabled:opacity-60">
-            Sign in
-          </button>
-        </form>
-      )}
+      <form onSubmit={signInPassword} className="space-y-3">
+        <label className="block text-sm">
+          Email address
+          <input
+            className={input}
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+          />
+        </label>
+        <label className="block text-sm">
+          Password
+          <input
+            className={input}
+            type="password"
+            required
+            minLength={6}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+          />
+        </label>
+        <button disabled={busy} className="w-full rounded bg-xred py-2.5 font-medium disabled:opacity-60">
+          {busy ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
 
       {msg && (
         <p role="status" className="text-sm text-gold">
@@ -175,25 +130,10 @@ function LoginForm() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gold/20 pt-3 text-xs text-snow/70">
-        {mode === "password" ? (
-          <button type="button" onClick={() => { setMode("otp_email"); setMsg(null); }} className="underline hover:text-gold">
-            Use email magic link instead
-          </button>
-        ) : (
-          <button type="button" onClick={() => { setMode("password"); setMsg(null); }} className="underline hover:text-gold">
-            Sign in with password
-          </button>
-        )}
-        <Link href="/register" className="text-gold underline">
-          First time? Register here
-        </Link>
-      </div>
-
       {!isAdminLogin && (
-        <p className="text-center text-xs text-snow/50">
+        <p className="border-t border-gold/20 pt-3 text-center text-xs text-snow/55">
           Organizer?{" "}
-          <Link href="/login?next=/admin" className="text-gold/80 underline hover:text-gold">
+          <Link href="/login?next=/admin" className="text-gold/85 underline hover:text-gold">
             Go to Admin Login
           </Link>
         </p>
