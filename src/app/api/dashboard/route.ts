@@ -13,53 +13,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const rawEventId = url.searchParams.get("event");
     if (rawEventId && !idSchema.safeParse(rawEventId).success) {
-      // Incoming Secret Task assigned TO the logged-in user (never exposes who sent it!)
-    let incomingTask: {
-      hasTask: boolean;
-      locked: boolean;
-      description: string | null;
-      url: string | null;
-      sentAt: string | null;
-      completedAt: string | null;
-    } = { hasTask: false, locked: false, description: null, url: null, sentAt: null, completedAt: null };
-
-    const { data: incomingAssign } = await db
-      .from("gift_assignments")
-      .select("gift_id")
-      .eq("event_id", ev.id)
-      .eq("recipient_participant_id", part.participantId)
-      .maybeSingle();
-
-    if (incomingAssign?.gift_id) {
-      const { data: incomingSel } = await db
-        .from("gift_selections")
-        .select("task_description, task_url, task_sent_at, task_completed_at")
-        .eq("event_id", ev.id)
-        .eq("gift_id", incomingAssign.gift_id)
-        .maybeSingle();
-
-      if (incomingSel?.task_description) {
-        incomingTask = reveal.taskRevealed
-          ? {
-              hasTask: true,
-              locked: false,
-              description: incomingSel.task_description,
-              url: incomingSel.task_url,
-              sentAt: incomingSel.task_sent_at,
-              completedAt: incomingSel.task_completed_at,
-            }
-          : {
-              hasTask: true,
-              locked: true,
-              description: null,
-              url: null,
-              sentAt: null,
-              completedAt: null,
-            };
-      }
-    }
-
-    return json({ error: "Invalid event ID." }, 400);
+      return json({ error: "Invalid event ID." }, 400);
     }
 
     const db = adminClient();
@@ -73,53 +27,7 @@ export async function GET(req: Request) {
     ]);
 
     if (!part) {
-      // Incoming Secret Task assigned TO the logged-in user (never exposes who sent it!)
-    let incomingTask: {
-      hasTask: boolean;
-      locked: boolean;
-      description: string | null;
-      url: string | null;
-      sentAt: string | null;
-      completedAt: string | null;
-    } = { hasTask: false, locked: false, description: null, url: null, sentAt: null, completedAt: null };
-
-    const { data: incomingAssign } = await db
-      .from("gift_assignments")
-      .select("gift_id")
-      .eq("event_id", ev.id)
-      .eq("recipient_participant_id", part.participantId)
-      .maybeSingle();
-
-    if (incomingAssign?.gift_id) {
-      const { data: incomingSel } = await db
-        .from("gift_selections")
-        .select("task_description, task_url, task_sent_at, task_completed_at")
-        .eq("event_id", ev.id)
-        .eq("gift_id", incomingAssign.gift_id)
-        .maybeSingle();
-
-      if (incomingSel?.task_description) {
-        incomingTask = reveal.taskRevealed
-          ? {
-              hasTask: true,
-              locked: false,
-              description: incomingSel.task_description,
-              url: incomingSel.task_url,
-              sentAt: incomingSel.task_sent_at,
-              completedAt: incomingSel.task_completed_at,
-            }
-          : {
-              hasTask: true,
-              locked: true,
-              description: null,
-              url: null,
-              sentAt: null,
-              completedAt: null,
-            };
-      }
-    }
-
-    return json({
+      return json({
         profile: profile ?? null,
         participation: null,
       });
@@ -130,7 +38,9 @@ export async function GET(req: Request) {
       db.from("event_settings").select("*").eq("event_id", ev.id).maybeSingle(),
       db
         .from("gift_selections")
-        .select("id, gift_id, selected_at, name_first_viewed_at, delivery_status, delivery_note, delivery_updated_at, task_description, task_url, task_sent_at, task_completed_at, gift_numbers!inner(number)")
+        .select(
+          "id, gift_id, selected_at, name_first_viewed_at, delivery_status, delivery_note, delivery_updated_at, task_description, task_url, task_sent_at, task_completed_at, gift_numbers!inner(number)",
+        )
         .eq("event_id", ev.id)
         .eq("giver_participant_id", part.participantId)
         .maybeSingle(),
@@ -190,7 +100,6 @@ export async function GET(req: Request) {
               postalCode: reveal.addressRevealed ? recProfile.postal_code : null,
             };
 
-            // Log authorized reveal/address access (best effort)
             const logs: { event_id: string; viewer_user_id: string; field: "name" | "address" | "phone" }[] = [];
             if (reveal.addressRevealed) logs.push({ event_id: ev.id, viewer_user_id: user.id, field: "address" });
             if (reveal.phoneRevealed) logs.push({ event_id: ev.id, viewer_user_id: user.id, field: "phone" });
@@ -299,52 +208,6 @@ export async function GET(req: Request) {
     });
   } catch (e) {
     if (e instanceof Response) return e;
-    // Incoming Secret Task assigned TO the logged-in user (never exposes who sent it!)
-    let incomingTask: {
-      hasTask: boolean;
-      locked: boolean;
-      description: string | null;
-      url: string | null;
-      sentAt: string | null;
-      completedAt: string | null;
-    } = { hasTask: false, locked: false, description: null, url: null, sentAt: null, completedAt: null };
-
-    const { data: incomingAssign } = await db
-      .from("gift_assignments")
-      .select("gift_id")
-      .eq("event_id", ev.id)
-      .eq("recipient_participant_id", part.participantId)
-      .maybeSingle();
-
-    if (incomingAssign?.gift_id) {
-      const { data: incomingSel } = await db
-        .from("gift_selections")
-        .select("task_description, task_url, task_sent_at, task_completed_at")
-        .eq("event_id", ev.id)
-        .eq("gift_id", incomingAssign.gift_id)
-        .maybeSingle();
-
-      if (incomingSel?.task_description) {
-        incomingTask = reveal.taskRevealed
-          ? {
-              hasTask: true,
-              locked: false,
-              description: incomingSel.task_description,
-              url: incomingSel.task_url,
-              sentAt: incomingSel.task_sent_at,
-              completedAt: incomingSel.task_completed_at,
-            }
-          : {
-              hasTask: true,
-              locked: true,
-              description: null,
-              url: null,
-              sentAt: null,
-              completedAt: null,
-            };
-      }
-    }
-
     return json({ error: "Something went wrong." }, 500);
   }
 }
