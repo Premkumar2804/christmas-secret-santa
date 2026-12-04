@@ -23,7 +23,14 @@ export default function RegisterForm({ eventId, eventName, email, registered, lo
       : await fetch("/api/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ eventId, ...body }) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (res.ok) { setDone(true); setMsg({ ok: true, text: done ? "Your details were updated." : "You're registered! 🎄" }); }
+    if (res.ok) {
+      const wasDone = done;
+      setDone(true);
+      setMsg({ ok: true, text: wasDone ? "Your details were updated." : "You're registered! 🎄 Redirecting to login..." });
+      if (!wasDone) {
+        setTimeout(() => { location.assign("/login?next=/dashboard"); }, 1200);
+      }
+    }
     else setMsg({ ok: false, text: data.error ?? "Something went wrong." });
   }
 
@@ -44,6 +51,12 @@ export default function RegisterForm({ eventId, eventName, email, registered, lo
       <label className="block text-sm">Gift preferences (optional)<textarea name="giftPreferences" rows={2} className={input} disabled={dis} defaultValue={prefill.giftPreferences} /></label>
       <button disabled={busy || dis} className="w-full rounded bg-xred py-2 font-medium disabled:opacity-60">{done ? "Update my details" : "Register"}</button>
       {msg && <p role="status" className={`text-sm ${msg.ok ? "text-gold" : "text-red-300"}`}>{msg.text}</p>}
+      {done && (
+        <div className="flex gap-3 pt-2 text-xs">
+          <a href="/login" className="rounded border border-gold/50 px-3 py-1.5 text-gold hover:bg-gold hover:text-midnight">Go to Login</a>
+          <a href="/dashboard" className="rounded bg-xgreen px-3 py-1.5 text-snow hover:opacity-90">Go to Dashboard</a>
+        </div>
+      )}
     </form>
   );
 }
