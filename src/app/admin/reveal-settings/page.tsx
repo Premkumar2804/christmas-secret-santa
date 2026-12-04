@@ -18,8 +18,12 @@ interface RevealState {
     phone_reveal_at: string | null;
     phone_released_at: string | null;
     phone_revoked: boolean;
+    task_reveal_mode?: "auto" | "manual" | "disabled";
+    task_reveal_at?: string | null;
+    task_released_at?: string | null;
+    task_revoked?: boolean;
   } | null;
-  reveal: { nameRevealed: boolean; addressRevealed: boolean; phoneRevealed: boolean };
+  reveal: { nameRevealed: boolean; addressRevealed: boolean; phoneRevealed: boolean; taskRevealed: boolean };
 }
 
 function RevealSettingsBody({ eventId }: { eventId: string }) {
@@ -62,6 +66,8 @@ function RevealSettingsBody({ eventId }: { eventId: string }) {
         addressRevealAt: f.addressAt || null,
         phoneRevealMode: f.phoneMode,
         phoneRevealAt: f.phoneAt || null,
+        taskRevealMode: f.taskMode,
+        taskRevealAt: f.taskAt || null,
       },
       "Reveal schedule updated.",
     );
@@ -121,6 +127,14 @@ function RevealSettingsBody({ eventId }: { eventId: string }) {
           <button
             type="button"
             disabled={busy}
+            onClick={() => patch({ action: "manual_release", target: "task" }, "Secret tasks released!")}
+            className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+          >
+            Release Tasks Now
+          </button>
+          <button
+            type="button"
+            disabled={busy}
             onClick={() => patch({ action: "revoke", target: "all", revoked: true }, "All future reveal access revoked.")}
             className="rounded-lg border border-rose-300 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
           >
@@ -143,11 +157,12 @@ function RevealSettingsBody({ eventId }: { eventId: string }) {
           <h2 className="text-sm font-semibold text-slate-900">Scheduled Reveal ({tz})</h2>
           <span className="text-xs text-slate-500">
             Live: Name {state.reveal.nameRevealed ? "✓" : "Locked"} • Address{" "}
-            {state.reveal.addressRevealed ? "✓" : "Locked"} • Phone {state.reveal.phoneRevealed ? "✓" : "Locked"}
+            {state.reveal.addressRevealed ? "✓" : "Locked"} • Phone {state.reveal.phoneRevealed ? "✓" : "Locked"} • Task{" "}
+            {state.reveal.taskRevealed ? "✓" : "Locked"}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <div className="space-y-2 rounded-lg border border-slate-200 p-3">
             <p className="text-xs font-semibold text-slate-800">Recipient Name</p>
             <select
@@ -201,6 +216,25 @@ function RevealSettingsBody({ eventId }: { eventId: string }) {
               name="phoneAt"
               type="datetime-local"
               defaultValue={toLocal(s?.phone_reveal_at)}
+              className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            />
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+            <p className="text-xs font-semibold text-slate-800">Secret Task</p>
+            <select
+              name="taskMode"
+              defaultValue={s?.task_reveal_mode ?? "auto"}
+              className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            >
+              <option value="auto">Automatic</option>
+              <option value="manual">Manual</option>
+              <option value="disabled">Disabled</option>
+            </select>
+            <input
+              name="taskAt"
+              type="datetime-local"
+              defaultValue={toLocal(s?.task_reveal_at)}
               className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
             />
           </div>

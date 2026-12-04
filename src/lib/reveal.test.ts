@@ -25,6 +25,7 @@ describe("reveal authorization", () => {
       nameRevealed: false,
       addressRevealed: false,
       phoneRevealed: false,
+      taskRevealed: true,
     });
   });
 
@@ -34,6 +35,7 @@ describe("reveal authorization", () => {
       nameRevealed: true,
       addressRevealed: false,
       phoneRevealed: false,
+      taskRevealed: true,
     });
   });
 
@@ -43,6 +45,7 @@ describe("reveal authorization", () => {
       nameRevealed: true,
       addressRevealed: true,
       phoneRevealed: false,
+      taskRevealed: true,
     });
 
     const withPhone = { ...base, phone_released_at: "2026-12-24T04:45:00.000Z" };
@@ -53,6 +56,7 @@ describe("reveal authorization", () => {
     const after = Date.parse("2026-12-25T10:00:00.000Z");
     expect(isFieldRevealed("auto", "2026-12-23T00:00:00Z", "2026-12-23T00:00:00Z", true, after)).toBe(false);
     expect(isFieldRevealed("disabled", "2026-12-23T00:00:00Z", "2026-12-23T00:00:00Z", false, after)).toBe(false);
+    expect(evaluateReveal({ ...base, task_revoked: true }, after).taskRevealed).toBe(false);
   });
 
   it("returns all false when settings are missing", () => {
@@ -60,6 +64,7 @@ describe("reveal authorization", () => {
       nameRevealed: false,
       addressRevealed: false,
       phoneRevealed: false,
+      taskRevealed: false,
     });
   });
 });

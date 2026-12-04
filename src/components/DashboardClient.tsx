@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Gift, Lock, MapPin, Phone, RotateCcw, Sparkles, User, Volume2, VolumeX, LogOut } from "lucide-react";
+import { Gift, Lock, MapPin, Phone, RotateCcw, Sparkles, User, Volume2, VolumeX, LogOut, Send, CheckCircle2, ExternalLink } from "lucide-react";
 import { ChristmasScene } from "./3d/ChristmasScene";
 import { GiftBox3D, type RevealStage } from "./3d/GiftBox3D";
 import { CountdownTimer } from "./CountdownTimer";
@@ -39,7 +39,19 @@ interface DashboardData {
       deliveryStatus: "pending" | "shipped" | "delivered";
       deliveryNote: string | null;
       deliveryUpdatedAt: string | null;
+      taskDescription: string | null;
+      taskUrl: string | null;
+      taskSentAt: string | null;
+      taskCompletedAt: string | null;
     } | null;
+    incomingTask?: {
+      hasTask: boolean;
+      locked: boolean;
+      description: string | null;
+      url: string | null;
+      sentAt: string | null;
+      completedAt: string | null;
+    };
     schedule: {
       nameRevealMode: string;
       nameRevealAt: string | null;
@@ -55,6 +67,7 @@ interface DashboardData {
       nameRevealed: boolean;
       addressRevealed: boolean;
       phoneRevealed: boolean;
+      taskRevealed?: boolean;
     };
     recipient: {
       name: string | null;
@@ -78,6 +91,10 @@ export function DashboardClient() {
   const [deliveryNote, setDeliveryNote] = useState("");
   const [deliveryBusy, setDeliveryBusy] = useState(false);
   const [deliveryMsg, setDeliveryMsg] = useState<string | null>(null);
+  const [taskDesc, setTaskDesc] = useState("");
+  const [taskUrl, setTaskUrl] = useState("");
+  const [taskBusy, setTaskBusy] = useState(false);
+  const [taskMsg, setTaskMsg] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -167,6 +184,43 @@ export function DashboardClient() {
       const err = await res.json().catch(() => ({}));
       setDeliveryMsg(err.error ?? "Could not update delivery status.");
     }
+  }
+
+  async function sendSecretTask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!data?.participation?.event.id) return;
+    setTaskBusy(true);
+    setTaskMsg(null);
+    const res = await fetch("/api/dashboard/task", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "send_task",
+        eventId: data.participation.event.id,
+        description: taskDesc.trim() || data.participation.selection?.taskDescription || "",
+        url: taskUrl.trim(),
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    setTaskBusy(false);
+    if (res.ok) {
+      setTaskMsg("Secret task sent to your recipient!");
+      await loadDashboard();
+    } else {
+      setTaskMsg(body.error ?? "Could not send secret task.");
+    }
+  }
+
+  async function completeIncomingTask() {
+    if (!data?.participation?.event.id) return;
+    setTaskBusy(true);
+    const res = await fetch("/api/dashboard/task", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "complete_task", eventId: data.participation.event.id }),
+    });
+    setTaskBusy(false);
+    if (res.ok) await loadDashboard();
   }
 
   const part = data?.participation;
@@ -342,13 +396,60 @@ export function DashboardClient() {
               </div>
 
               {reveal?.nameRevealed && rec?.name ? (
-                <div className="mt-3 rounded-xl border border-gold/40 bg-xgreen/40 p-4">
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-gold/80">Your Secret Santa Recipient</p>
-                  <p className="mt-1 font-display text-2xl font-bold text-snow">{rec.name}</p>
-                  {rec.giftPreferences && (
-                    <p className="mt-2 text-xs text-snow/80">
-                      <span className="font-semibold text-gold">Gift Preferences:</span> {rec.giftPreferences}
-                    </p>
+                <div className="mt-3 space-y-4">
+                  <div className="rounded-xl border border-gold/40 bg-xgreen/40 p-4">
+                    <p className="text-[11px] uppercase tracking-[0.2em] text-gold/80">Your Secret Santa Recipient</p>
+                    <p className="mt-1 font-display text-2xl font-bold text-snow">{rec.name}</p>
+                    {rec.giftPreferences && (
+                      <p className="mt-2 text-xs text-snow/80">
+                        <span className="font-semibold text-gold">Gift Preferences:</span> {rec.giftPreferences}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Give a Secret Task to Recipient */}
+                  {sel && (
+                    <form onSubmit={sendSecretTask} className="space-y-2.5 rounded-xl border border-gold/25 bg-white/5 p-4 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-gold">Give a Secret Task to {rec.name}</span>
+                        {sel.taskCompletedAt && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3" /> Completed
+                          </span>
+                        )}
+                      </div>
+                      <textarea
+                        rows={2}
+                        required
+                        minLength={3}
+                        maxLength={1000}
+                        placeholder={sel.taskDescription || "Write a fun Christmas challenge or message..."}
+                        value={taskDesc}
+                        onChange={(e) => setTaskDesc(e.target.value)}
+                        className="w-full rounded-lg border border-gold/30 bg-midnight px-3 py-2 text-xs text-snow outline-none focus:border-gold"
+                      />
+                      <input
+                        type="url"
+                        placeholder={sel.taskUrl || "Optional URL (https://...)"}
+                        value={taskUrl}
+                        onChange={(e) => setTaskUrl(e.target.value)}
+                        className="w-full rounded-lg border border-gold/30 bg-midnight px-3 py-1.5 text-xs text-snow outline-none focus:border-gold"
+                      />
+                      <button
+                        type="submit"
+                        disabled={taskBusy}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-xred py-2 text-xs font-semibold text-snow transition hover:bg-[#b5213b] disabled:opacity-50"
+                      >
+                        <Send className="h-3.5 w-3.5 text-gold" />
+                        {sel.taskSentAt ? "Update Secret Task" : "Send Secret Task"}
+                      </button>
+                      {sel.taskSentAt && (
+                        <p className="text-[11px] text-snow/60">
+                          Current task: <span className="text-snow/90">{sel.taskDescription}</span>
+                        </p>
+                      )}
+                      {taskMsg && <p className="text-[11px] text-gold">{taskMsg}</p>}
+                    </form>
                   )}
                 </div>
               ) : part.schedule.nameRevealAt && !part.schedule.nameRevoked && part.schedule.nameRevealMode === "auto" ? (
@@ -365,6 +466,59 @@ export function DashboardClient() {
                 </p>
               )}
             </div>
+
+            {/* Incoming Secret Task from Your Secret Santa */}
+            {part.incomingTask?.hasTask && (
+              <div className="rounded-2xl border border-gold/30 bg-midnight/80 p-5 backdrop-blur">
+                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-gold">
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4" />
+                    Your Secret Santa Task
+                  </span>
+                  {part.incomingTask.completedAt && (
+                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                      Completed
+                    </span>
+                  )}
+                </div>
+                {part.incomingTask.locked ? (
+                  <div className="mt-3 flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5">
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+                    <div>
+                      <p className="text-sm font-medium text-snow">Task Locked</p>
+                      <p className="mt-0.5 text-xs text-snow/65">
+                        Your organizer will unlock your Secret Santa task soon.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-3 rounded-xl border border-gold/30 bg-white/5 p-4 text-sm">
+                    <p className="text-snow/95">{part.incomingTask.description}</p>
+                    {part.incomingTask.url && (
+                      <a
+                        href={part.incomingTask.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-gold underline"
+                      >
+                        Open Task Link <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                    {!part.incomingTask.completedAt && (
+                      <button
+                        type="button"
+                        disabled={taskBusy}
+                        onClick={completeIncomingTask}
+                        className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-xgreen py-2 text-xs font-semibold text-snow transition hover:opacity-90 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-gold" />
+                        Mark Task Completed
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Delivery Address & Phone Reveal (Separate Authorization) */}
             <div className="rounded-2xl border border-gold/30 bg-midnight/80 p-5 backdrop-blur">

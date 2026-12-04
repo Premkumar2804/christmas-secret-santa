@@ -16,6 +16,10 @@ export interface EventSettingsRow {
   phone_reveal_at: string | null;
   phone_released_at: string | null;
   phone_revoked: boolean;
+  task_reveal_mode?: RevealMode | null;
+  task_reveal_at?: string | null;
+  task_released_at?: string | null;
+  task_revoked?: boolean | null;
 }
 
 /**
@@ -45,12 +49,24 @@ export interface RevealAuthorization {
   nameRevealed: boolean;
   addressRevealed: boolean;
   phoneRevealed: boolean;
+  taskRevealed: boolean;
 }
 
 export function evaluateReveal(settings: EventSettingsRow | null, nowMs: number = Date.now()): RevealAuthorization {
   if (!settings) {
-    return { nameRevealed: false, addressRevealed: false, phoneRevealed: false };
+    return { nameRevealed: false, addressRevealed: false, phoneRevealed: false, taskRevealed: false };
   }
+  const taskMode = settings.task_reveal_mode ?? "auto";
+  const taskRevoked = Boolean(settings.task_revoked);
+  const taskAt = settings.task_reveal_at ?? null;
+  const taskRel = settings.task_released_at ?? null;
+  const taskRevealed =
+    !taskRevoked &&
+    taskMode !== "disabled" &&
+    (taskAt === null && taskMode === "auto"
+      ? true
+      : isFieldRevealed(taskMode, taskAt, taskRel, taskRevoked, nowMs));
+
   return {
     nameRevealed: isFieldRevealed(
       settings.name_reveal_mode,
@@ -73,5 +89,6 @@ export function evaluateReveal(settings: EventSettingsRow | null, nowMs: number 
       settings.phone_revoked,
       nowMs,
     ),
+    taskRevealed,
   };
 }

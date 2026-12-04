@@ -44,14 +44,16 @@ const patchSchema = z.discriminatedUnion("action", [
     addressRevealAt: localDt,
     phoneRevealMode: modeEnum.optional(),
     phoneRevealAt: localDt,
+    taskRevealMode: modeEnum.optional(),
+    taskRevealAt: localDt,
   }),
   z.object({
     action: z.literal("manual_release"),
-    target: z.enum(["name", "address", "phone", "address_and_phone"]),
+    target: z.enum(["name", "address", "phone", "address_and_phone", "task"]),
   }),
   z.object({
     action: z.literal("revoke"),
-    target: z.enum(["name", "address", "phone", "all"]),
+    target: z.enum(["name", "address", "phone", "task", "all"]),
     revoked: z.boolean(),
   }),
 ]);
@@ -83,6 +85,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       if (a.addressRevealAt !== undefined) patch.address_reveal_at = toUtc(a.addressRevealAt);
       if (a.phoneRevealMode) patch.phone_reveal_mode = a.phoneRevealMode;
       if (a.phoneRevealAt !== undefined) patch.phone_reveal_at = toUtc(a.phoneRevealAt);
+      if (a.taskRevealMode) patch.task_reveal_mode = a.taskRevealMode;
+      if (a.taskRevealAt !== undefined) patch.task_reveal_at = toUtc(a.taskRevealAt);
     } else if (a.action === "manual_release") {
       if (a.target === "name") {
         patch.name_released_at = nowIso;
@@ -96,10 +100,15 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         patch.phone_released_at = nowIso;
         patch.phone_revoked = false;
       }
+      if (a.target === "task") {
+        patch.task_released_at = nowIso;
+        patch.task_revoked = false;
+      }
     } else if (a.action === "revoke") {
       if (a.target === "name" || a.target === "all") patch.name_revoked = a.revoked;
       if (a.target === "address" || a.target === "all") patch.address_revoked = a.revoked;
       if (a.target === "phone" || a.target === "all") patch.phone_revoked = a.revoked;
+      if (a.target === "task" || a.target === "all") patch.task_revoked = a.revoked;
     }
 
     const { error } = await db.from("event_settings").update(patch).eq("event_id", id.data);
