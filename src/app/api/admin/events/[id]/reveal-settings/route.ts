@@ -46,14 +46,16 @@ const patchSchema = z.discriminatedUnion("action", [
     phoneRevealAt: localDt,
     taskRevealMode: modeEnum.optional(),
     taskRevealAt: localDt,
+    santaRevealMode: modeEnum.optional(),
+    santaRevealAt: localDt,
   }),
   z.object({
     action: z.literal("manual_release"),
-    target: z.enum(["name", "address", "phone", "address_and_phone", "task"]),
+    target: z.enum(["name", "address", "phone", "address_and_phone", "task", "santa"]),
   }),
   z.object({
     action: z.literal("revoke"),
-    target: z.enum(["name", "address", "phone", "task", "all"]),
+    target: z.enum(["name", "address", "phone", "task", "santa", "all"]),
     revoked: z.boolean(),
   }),
 ]);
@@ -87,6 +89,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       if (a.phoneRevealAt !== undefined) patch.phone_reveal_at = toUtc(a.phoneRevealAt);
       if (a.taskRevealMode) patch.task_reveal_mode = a.taskRevealMode;
       if (a.taskRevealAt !== undefined) patch.task_reveal_at = toUtc(a.taskRevealAt);
+      if (a.santaRevealMode) patch.santa_reveal_mode = a.santaRevealMode;
+      if (a.santaRevealAt !== undefined) patch.santa_reveal_at = toUtc(a.santaRevealAt);
     } else if (a.action === "manual_release") {
       if (a.target === "name") {
         patch.name_released_at = nowIso;
@@ -104,11 +108,16 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         patch.task_released_at = nowIso;
         patch.task_revoked = false;
       }
+      if (a.target === "santa") {
+        patch.santa_released_at = nowIso;
+        patch.santa_revoked = false;
+      }
     } else if (a.action === "revoke") {
       if (a.target === "name" || a.target === "all") patch.name_revoked = a.revoked;
       if (a.target === "address" || a.target === "all") patch.address_revoked = a.revoked;
       if (a.target === "phone" || a.target === "all") patch.phone_revoked = a.revoked;
       if (a.target === "task" || a.target === "all") patch.task_revoked = a.revoked;
+      if (a.target === "santa" || a.target === "all") patch.santa_revoked = a.revoked;
     }
 
     const { error } = await db.from("event_settings").update(patch).eq("event_id", id.data);

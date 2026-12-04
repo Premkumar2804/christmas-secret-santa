@@ -52,6 +52,11 @@ interface DashboardData {
       sentAt: string | null;
       completedAt: string | null;
     };
+    mySanta?: {
+      revealed: boolean;
+      name: string | null;
+      giftNumber: number | null;
+    };
     schedule: {
       nameRevealMode: string;
       nameRevealAt: string | null;
@@ -62,12 +67,16 @@ interface DashboardData {
       phoneRevealMode: string;
       phoneRevealAt: string | null;
       phoneRevoked: boolean;
+      santaRevealMode?: string;
+      santaRevealAt?: string | null;
+      santaRevoked?: boolean;
     };
     reveal: {
       nameRevealed: boolean;
       addressRevealed: boolean;
       phoneRevealed: boolean;
       taskRevealed?: boolean;
+      santaRevealed?: boolean;
     };
     recipient: {
       name: string | null;
@@ -519,6 +528,45 @@ export function DashboardClient() {
                 )}
               </div>
             )}
+
+            {/* Who Is Your Secret Santa? (Gifted Santa Reveal) */}
+            <div className="rounded-2xl border border-gold/30 bg-midnight/80 p-5 backdrop-blur">
+              <div className="flex items-center gap-2 text-sm font-semibold text-gold">
+                <Gift className="h-4 w-4" />
+                Your Secret Santa (Who Gifted You)
+              </div>
+
+              {part.mySanta?.revealed && part.mySanta.name ? (
+                <div className="mt-3 rounded-xl border border-gold/40 bg-xred/20 p-4">
+                  <p className="text-[11px] uppercase tracking-[0.2em] text-gold/80">Your Secret Santa Was</p>
+                  <p className="mt-1 font-display text-2xl font-bold text-snow">{part.mySanta.name}</p>
+                  {part.mySanta.giftNumber && (
+                    <p className="mt-1 text-xs text-gold/85">
+                      They chose Gift #{String(part.mySanta.giftNumber).padStart(2, "0")} for you!
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-3 space-y-3">
+                  <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5">
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+                    <div>
+                      <p className="text-sm font-medium text-snow">Your Secret Santa Is Still A Mystery!</p>
+                      <p className="mt-0.5 text-xs text-snow/65">
+                        Your organizer will reveal who sent your gift &amp; task later.
+                      </p>
+                    </div>
+                  </div>
+                  {part.schedule.santaRevealAt && !part.schedule.santaRevoked && part.schedule.santaRevealMode === "auto" && (
+                    <CountdownTimer
+                      targetIso={part.schedule.santaRevealAt}
+                      label="Secret Santa reveals in"
+                      onReached={loadDashboard}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Delivery Address & Phone Reveal (Separate Authorization) */}
             <div className="rounded-2xl border border-gold/30 bg-midnight/80 p-5 backdrop-blur">

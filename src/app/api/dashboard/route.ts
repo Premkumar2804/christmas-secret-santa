@@ -111,7 +111,7 @@ export async function GET(req: Request) {
       }
     }
 
-    // Incoming Secret Task assigned TO the logged-in user (never exposes who sent it!)
+    // Incoming Secret Task + Gifted Santa (who sent to me)
     let incomingTask: {
       hasTask: boolean;
       locked: boolean;
@@ -120,6 +120,12 @@ export async function GET(req: Request) {
       sentAt: string | null;
       completedAt: string | null;
     } = { hasTask: false, locked: false, description: null, url: null, sentAt: null, completedAt: null };
+
+    let mySanta: {
+      revealed: boolean;
+      name: string | null;
+      giftNumber: number | null;
+    } = { revealed: false, name: null, giftNumber: null };
 
     const { data: incomingAssign } = await db
       .from("gift_assignments")
@@ -131,7 +137,7 @@ export async function GET(req: Request) {
     if (incomingAssign?.gift_id) {
       const { data: incomingSel } = await db
         .from("gift_selections")
-        .select("task_description, task_url, task_sent_at, task_completed_at")
+        .select("giver_participant_id, task_description, task_url, task_sent_at, task_completed_at, gift_numbers!inner(number)")
         .eq("event_id", ev.id)
         .eq("gift_id", incomingAssign.gift_id)
         .maybeSingle();
@@ -154,6 +160,31 @@ export async function GET(req: Request) {
               sentAt: null,
               completedAt: null,
             };
+      }
+
+      if (reveal.santaRevealed && incomingSel?.giver_participant_id) {
+        const { data: giverPart } = await db
+          .from("event_participants")
+          .select("user_id")
+          .eq("id", incomingSel.giver_participant_id)
+          .maybeSingle();
+        if (giverPart?.user_id) {
+          const { data: giverProfile } = await db
+            .from("profiles")
+            .select("full_name")
+            .eq("id", giverPart.user_id)
+            .maybeSingle();
+          const santaGiftNum = Array.isArray(incomingSel.gift_numbers)
+            ? incomingSel.gift_numbers[0]?.number
+            : (incomingSel.gift_numbers as { number: number })?.number;
+          if (giverProfile) {
+            mySanta = {
+              revealed: true,
+              name: giverProfile.full_name,
+              giftNumber: santaGiftNum ?? null,
+            };
+          }
+        }
       }
     }
 
@@ -191,6 +222,7 @@ export async function GET(req: Request) {
             }
           : null,
         incomingTask,
+        mySanta,
         schedule: {
           nameRevealMode: typedSettings?.name_reveal_mode ?? "auto",
           nameRevealAt: typedSettings?.name_reveal_at ?? null,
@@ -201,6 +233,9 @@ export async function GET(req: Request) {
           phoneRevealMode: typedSettings?.phone_reveal_mode ?? "auto",
           phoneRevealAt: typedSettings?.phone_reveal_at ?? null,
           phoneRevoked: typedSettings?.phone_revoked ?? false,
+          santaRevealMode: typedSettings?.santa_reveal_mode ?? "manual",
+          santaRevealAt: typedSettings?.santa_reveal_at ?? null,
+          santaRevoked: typedSettings?.santa_revoked ?? false,
         },
         reveal,
         recipient,

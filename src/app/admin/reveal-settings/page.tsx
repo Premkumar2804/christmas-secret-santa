@@ -22,8 +22,12 @@ interface RevealState {
     task_reveal_at?: string | null;
     task_released_at?: string | null;
     task_revoked?: boolean;
+    santa_reveal_mode?: "auto" | "manual" | "disabled";
+    santa_reveal_at?: string | null;
+    santa_released_at?: string | null;
+    santa_revoked?: boolean;
   } | null;
-  reveal: { nameRevealed: boolean; addressRevealed: boolean; phoneRevealed: boolean; taskRevealed: boolean };
+  reveal: { nameRevealed: boolean; addressRevealed: boolean; phoneRevealed: boolean; taskRevealed: boolean; santaRevealed: boolean };
 }
 
 function RevealSettingsBody({ eventId }: { eventId: string }) {
@@ -68,6 +72,8 @@ function RevealSettingsBody({ eventId }: { eventId: string }) {
         phoneRevealAt: f.phoneAt || null,
         taskRevealMode: f.taskMode,
         taskRevealAt: f.taskAt || null,
+        santaRevealMode: f.santaMode,
+        santaRevealAt: f.santaAt || null,
       },
       "Reveal schedule updated.",
     );
@@ -135,6 +141,14 @@ function RevealSettingsBody({ eventId }: { eventId: string }) {
           <button
             type="button"
             disabled={busy}
+            onClick={() => patch({ action: "manual_release", target: "santa" }, "Gifted Santa names released!")}
+            className="rounded-lg bg-xred px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+          >
+            Release Gifted Santa Now
+          </button>
+          <button
+            type="button"
+            disabled={busy}
             onClick={() => patch({ action: "revoke", target: "all", revoked: true }, "All future reveal access revoked.")}
             className="rounded-lg border border-rose-300 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
           >
@@ -158,11 +172,11 @@ function RevealSettingsBody({ eventId }: { eventId: string }) {
           <span className="text-xs text-slate-500">
             Live: Name {state.reveal.nameRevealed ? "✓" : "Locked"} • Address{" "}
             {state.reveal.addressRevealed ? "✓" : "Locked"} • Phone {state.reveal.phoneRevealed ? "✓" : "Locked"} • Task{" "}
-            {state.reveal.taskRevealed ? "✓" : "Locked"}
+            {state.reveal.taskRevealed ? "✓" : "Locked"} • Gifted Santa {state.reveal.santaRevealed ? "✓" : "Locked"}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
           <div className="space-y-2 rounded-lg border border-slate-200 p-3">
             <p className="text-xs font-semibold text-slate-800">Recipient Name</p>
             <select
@@ -235,6 +249,25 @@ function RevealSettingsBody({ eventId }: { eventId: string }) {
               name="taskAt"
               type="datetime-local"
               defaultValue={toLocal(s?.task_reveal_at)}
+              className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            />
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+            <p className="text-xs font-semibold text-slate-800">Gifted Santa (Who Sent To Me)</p>
+            <select
+              name="santaMode"
+              defaultValue={s?.santa_reveal_mode ?? "manual"}
+              className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+            >
+              <option value="auto">Automatic</option>
+              <option value="manual">Manual</option>
+              <option value="disabled">Disabled</option>
+            </select>
+            <input
+              name="santaAt"
+              type="datetime-local"
+              defaultValue={toLocal(s?.santa_reveal_at)}
               className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
             />
           </div>

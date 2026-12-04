@@ -20,6 +20,10 @@ export interface EventSettingsRow {
   task_reveal_at?: string | null;
   task_released_at?: string | null;
   task_revoked?: boolean | null;
+  santa_reveal_mode?: RevealMode | null;
+  santa_reveal_at?: string | null;
+  santa_released_at?: string | null;
+  santa_revoked?: boolean | null;
 }
 
 /**
@@ -50,11 +54,12 @@ export interface RevealAuthorization {
   addressRevealed: boolean;
   phoneRevealed: boolean;
   taskRevealed: boolean;
+  santaRevealed: boolean;
 }
 
 export function evaluateReveal(settings: EventSettingsRow | null, nowMs: number = Date.now()): RevealAuthorization {
   if (!settings) {
-    return { nameRevealed: false, addressRevealed: false, phoneRevealed: false, taskRevealed: false };
+    return { nameRevealed: false, addressRevealed: false, phoneRevealed: false, taskRevealed: false, santaRevealed: false };
   }
   const taskMode = settings.task_reveal_mode ?? "auto";
   const taskRevoked = Boolean(settings.task_revoked);
@@ -66,6 +71,14 @@ export function evaluateReveal(settings: EventSettingsRow | null, nowMs: number 
     (taskAt === null && taskMode === "auto"
       ? true
       : isFieldRevealed(taskMode, taskAt, taskRel, taskRevoked, nowMs));
+
+  const santaRevealed = isFieldRevealed(
+    settings.santa_reveal_mode ?? "manual",
+    settings.santa_reveal_at ?? null,
+    settings.santa_released_at ?? null,
+    Boolean(settings.santa_revoked),
+    nowMs,
+  );
 
   return {
     nameRevealed: isFieldRevealed(
@@ -90,5 +103,6 @@ export function evaluateReveal(settings: EventSettingsRow | null, nowMs: number 
       nowMs,
     ),
     taskRevealed,
+    santaRevealed,
   };
 }
