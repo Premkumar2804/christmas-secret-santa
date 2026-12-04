@@ -8,7 +8,8 @@ let noteIndex = 0;
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
   if (!ctx) {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (AudioCtx) ctx = new AudioCtx();
   }
   return ctx;
@@ -23,65 +24,82 @@ async function ensureRunning(): Promise<AudioContext | null> {
   return c;
 }
 
-async function playTone(freq: number, duration: number, startOffset = 0, gainPeak = 0.09, type: OscillatorType = "sine") {
-  const c = await ensureRunning();
-  if (!c || c.state !== "running") return;
+function playTone(freq: number, duration: number, startOffset = 0, gainPeak = 0.14, type: OscillatorType = "sine") {
+  const c = getCtx();
+  if (!c || freq <= 0) return;
   const now = c.currentTime + startOffset;
   const osc = c.createOscillator();
   const gain = c.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, now);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.018);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   osc.connect(gain);
   gain.connect(c.destination);
   osc.start(now);
-  osc.stop(now + duration + 0.02);
+  osc.stop(now + duration + 0.03);
 }
 
 /** Subtle magical chime when clicking a 3D gift box. */
 export function playGiftSelectSound(muted = false) {
   if (muted) return;
-  void playTone(659.25, 0.28, 0, 0.08, "triangle");
-  void playTone(880.0, 0.36, 0.07, 0.08, "sine");
-  void playTone(1318.5, 0.48, 0.14, 0.07, "sine");
+  void ensureRunning().then(() => {
+    playTone(659.25, 0.28, 0, 0.1, "triangle");
+    playTone(880.0, 0.36, 0.07, 0.1, "sine");
+    playTone(1318.5, 0.48, 0.14, 0.08, "sine");
+  });
 }
 
 /** Warm festive arpeggio for the 3D gift-opening reveal. */
 export function playRevealFanfare(muted = false) {
   if (muted) return;
-  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-  notes.forEach((f, idx) => {
-    void playTone(f, 0.55, idx * 0.09, 0.09, idx % 2 === 0 ? "triangle" : "sine");
+  void ensureRunning().then(() => {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, idx) => {
+      playTone(f, 0.55, idx * 0.09, 0.11, idx % 2 === 0 ? "triangle" : "sine");
+    });
   });
 }
 
-// Music-box melody ("Jingle Bells" chorus)
-const MELODY: [number, number][] = [
-  [659.25, 300], [659.25, 300], [659.25, 580],
-  [659.25, 300], [659.25, 300], [659.25, 580],
-  [659.25, 300], [783.99, 300], [523.25, 400], [587.33, 220], [659.25, 760],
-  [698.46, 300], [698.46, 300], [698.46, 400], [698.46, 220],
-  [698.46, 300], [659.25, 300], [659.25, 300], [659.25, 300],
-  [659.25, 300], [587.33, 300], [587.33, 300], [659.25, 300], [587.33, 480], [783.99, 580],
+// Full "Jingle Bells" Chorus + Verse melody [melodyFreq, bassFreq, durationMs]
+const JINGLE_BELLS: [number, number, number][] = [
+  // Jingle bells, jingle bells, jingle all the way!
+  [659.25, 261.63, 280], [659.25, 0, 280], [659.25, 261.63, 560],
+  [659.25, 261.63, 280], [659.25, 0, 280], [659.25, 261.63, 560],
+  [659.25, 261.63, 280], [783.99, 0, 280], [523.25, 261.63, 380], [587.33, 0, 180], [659.25, 261.63, 840],
+  // Oh what fun it is to ride in a one-horse open sleigh!
+  [698.46, 349.23, 280], [698.46, 0, 280], [698.46, 349.23, 380], [698.46, 0, 180],
+  [698.46, 261.63, 280], [659.25, 0, 280], [659.25, 261.63, 280], [659.25, 0, 140], [659.25, 0, 140],
+  [659.25, 293.66, 280], [587.33, 0, 280], [587.33, 196.0, 280], [659.25, 0, 280], [587.33, 196.0, 560], [783.99, 196.0, 560],
+  // Jingle bells, jingle bells, jingle all the way!
+  [659.25, 261.63, 280], [659.25, 0, 280], [659.25, 261.63, 560],
+  [659.25, 261.63, 280], [659.25, 0, 280], [659.25, 261.63, 560],
+  [659.25, 261.63, 280], [783.99, 0, 280], [523.25, 261.63, 380], [587.33, 0, 180], [659.25, 261.63, 840],
+  // Oh what fun it is to ride in a one-horse open sleigh, hey!
+  [698.46, 349.23, 280], [698.46, 0, 280], [698.46, 349.23, 380], [698.46, 0, 180],
+  [698.46, 261.63, 280], [659.25, 0, 280], [659.25, 261.63, 280], [659.25, 0, 140], [659.25, 0, 140],
+  [783.99, 196.0, 280], [783.99, 0, 280], [698.46, 196.0, 280], [587.33, 0, 280], [523.25, 261.63, 980],
 ];
 
-async function scheduleNextNote() {
+function scheduleNextNote() {
   if (!songPlaying) return;
-  const [freq, ms] = MELODY[noteIndex % MELODY.length];
-  await playTone(freq, (ms / 1000) * 0.9, 0, 0.09, "triangle");
-  void playTone(freq * 0.5, (ms / 1000) * 0.9, 0, 0.04, "sine");
+  const [mel, bass, ms] = JINGLE_BELLS[noteIndex % JINGLE_BELLS.length];
+  const sec = ms / 1000;
+  // Warm music-box bell + octave shimmer + bass accompaniment
+  playTone(mel, sec * 0.92, 0, 0.14, "triangle");
+  playTone(mel * 2, sec * 0.45, 0, 0.035, "sine");
+  if (bass > 0) playTone(bass, sec * 0.95, 0, 0.07, "sine");
   noteIndex += 1;
-  if (songPlaying) {
-    songTimer = setTimeout(() => void scheduleNextNote(), ms);
-  }
+  songTimer = setTimeout(scheduleNextNote, ms);
 }
 
 export function startChristmasSong() {
   if (songPlaying) return;
   songPlaying = true;
-  void scheduleNextNote();
+  void ensureRunning().then((c) => {
+    if (c && songPlaying && !songTimer) scheduleNextNote();
+  });
 }
 
 export function stopChristmasSong() {

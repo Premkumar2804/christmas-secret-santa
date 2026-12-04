@@ -27,7 +27,8 @@ export function LandingExperience({ eventName, celebrationIso }: LandingExperien
   const [musicOn, setMusicOn] = useState(false);
 
   useEffect(() => {
-    const startOnce = () => {
+    const startOnce = (e: PointerEvent) => {
+      if ((e.target as HTMLElement | null)?.closest("[data-music-toggle]")) return;
       startChristmasSong();
       setMusicOn(true);
     };
@@ -72,6 +73,7 @@ export function LandingExperience({ eventName, celebrationIso }: LandingExperien
         <div className="flex items-center gap-3">
           <button
             type="button"
+            data-music-toggle
             onClick={() => setMusicOn(toggleChristmasSong())}
             className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-midnight/75 px-3.5 py-1.5 text-xs font-medium text-gold backdrop-blur transition hover:border-gold"
           >

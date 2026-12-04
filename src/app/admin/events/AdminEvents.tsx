@@ -171,6 +171,12 @@ function EventCard({ ev, appUrl, reload, say }: { ev: Ev; appUrl: string; reload
           {ev.selection_open ? "Close selection" : "Open selection"}</button>
         <button className={btn2} onClick={loadParts}>Show participants</button>
       </div>
+      {ev.finalized_at && ev.selections > 0 && (
+        <p className="text-xs text-amber-700">
+          Registration is locked because {ev.selections} gift(s) have already been chosen. To re-open registration, reset those selections on{" "}
+          <a href="/admin/gifts" className="underline font-medium">Gifts &amp; Delivery</a> first.
+        </p>
+      )}
 
       <details className="rounded border border-gray-200 bg-gray-50 p-3">
         <summary className="cursor-pointer text-sm font-medium">Edit event details &amp; dates</summary>
