@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 
     const url = new URL(req.url);
     const type = url.searchParams.get("type") || "participants";
-    if (!["participants", "selections", "assignments", "addresses"].includes(type)) {
+    if (!["participants", "selections", "assignments", "addresses", "tasks"].includes(type)) {
       return json({ error: "Invalid export type." }, 400);
     }
 
@@ -24,7 +24,12 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         db.from("events").select("name").eq("id", id.data).maybeSingle(),
         db.from("event_participants").select("id, user_id, status, registered_at").eq("event_id", id.data),
         db.from("gift_numbers").select("id, number").eq("event_id", id.data).order("number", { ascending: true }),
-        db.from("gift_selections").select("gift_id, giver_participant_id, selected_at, name_first_viewed_at, delivery_status, delivery_note, delivery_updated_at").eq("event_id", id.data),
+        db
+          .from("gift_selections")
+          .select(
+            "gift_id, giver_participant_id, selected_at, name_first_viewed_at, delivery_status, delivery_note, delivery_updated_at, task_description, task_url, task_sent_at, task_completed_at",
+          )
+          .eq("event_id", id.data),
         db.from("gift_assignments").select("gift_id, recipient_participant_id").eq("event_id", id.data),
       ]);
 
@@ -88,6 +93,32 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
           "Recipient Name": recPr?.full_name ?? "",
           "Recipient Email": recPr?.email ?? "",
           "Selected At (UTC)": sel?.selected_at ?? "",
+          "Delivery Status": sel?.delivery_status ?? "Pending",
+          "Task Description": sel?.task_description ?? "",
+          "Task URL": sel?.task_url ?? "",
+          "Task Completed At (UTC)": sel?.task_completed_at ?? "",
+        };
+      });
+    } else if (type === "tasks") {
+      sheetName = "Secret Tasks";
+      rows = (gifts ?? []).map((g) => {
+        const sel = selByGift.get(g.id);
+        const giverPr = sel ? profByUser.get(partById.get(sel.giver_participant_id)?.user_id ?? "") : undefined;
+        const recPartId = assignByGift.get(g.id);
+        const recPr = recPartId ? profByUser.get(partById.get(recPartId)?.user_id ?? "") : undefined;
+        return {
+          "Gift #": g.number,
+          "Giver Name": giverPr?.full_name ?? "Unclaimed",
+          "Giver Email": giverPr?.email ?? "",
+          "Recipient Name": recPr?.full_name ?? "",
+          "Recipient Email": recPr?.email ?? "",
+          "Task Description": sel?.task_description ?? "No task sent",
+          "Task URL": sel?.task_url ?? "",
+          "Task Status": sel?.task_completed_at ? "Completed" : sel?.task_sent_at ? "Pending Completion" : "Not Sent",
+          "Task Sent At (UTC)": sel?.task_sent_at ?? "",
+          "Task Completed At (UTC)": sel?.task_completed_at ?? "",
+          "Delivery Status": sel?.delivery_status ?? "Pending",
+          "Delivery Note": sel?.delivery_note ?? "",
         };
       });
     } else if (type === "addresses") {

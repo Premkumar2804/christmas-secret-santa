@@ -16,7 +16,12 @@ const EXPORTS = [
   {
     type: "assignments",
     title: "Secret Santa Assignments",
-    desc: "Protected organizer report mapping Gift # → Giver → Recipient.",
+    desc: "Protected organizer report mapping Gift # → Giver → Recipient, delivery status, and tasks.",
+  },
+  {
+    type: "tasks",
+    title: "Secret Tasks & Challenges",
+    desc: "All secret tasks assigned by givers to recipients, task URLs, completion status, and delivery status.",
   },
   {
     type: "addresses",

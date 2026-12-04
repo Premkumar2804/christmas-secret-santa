@@ -15,7 +15,10 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     const [{ data: gifts }, { data: assigns }, { data: selections }, { data: participants }] = await Promise.all([
       db.from("gift_numbers").select("id, number").eq("event_id", id.data).order("number", { ascending: true }),
       db.from("gift_assignments").select("gift_id, recipient_participant_id").eq("event_id", id.data),
-      db.from("gift_selections").select("gift_id, giver_participant_id, selected_at, name_first_viewed_at").eq("event_id", id.data),
+      db
+        .from("gift_selections")
+        .select("gift_id, giver_participant_id, selected_at, name_first_viewed_at, delivery_status, task_description, task_url, task_sent_at, task_completed_at")
+        .eq("event_id", id.data),
       db.from("event_participants").select("id, user_id").eq("event_id", id.data),
     ]);
 
@@ -48,6 +51,10 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
         recipientName: recProfile?.full_name ?? "—",
         recipientEmail: recProfile?.email ?? "—",
         recipientLocation: recProfile ? `${recProfile.city}, ${recProfile.state}` : "—",
+        deliveryStatus: sel?.delivery_status ?? "pending",
+        taskDescription: sel?.task_description ?? null,
+        taskUrl: sel?.task_url ?? null,
+        taskCompletedAt: sel?.task_completed_at ?? null,
       };
     });
 
