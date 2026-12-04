@@ -2,6 +2,7 @@ import { LandingExperience } from "@/components/LandingExperience";
 import { adminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
 
 export default async function Home() {
   let eventName: string | null = null;

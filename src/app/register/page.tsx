@@ -5,6 +5,7 @@ import { formatInZone } from "@/lib/time";
 import RegisterForm, { type Prefill } from "./RegisterForm";
 
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
 
 export default async function RegisterPage({ searchParams }: { searchParams: { event?: string } }) {
   const ev = await resolveRegistrationEvent(/^[0-9a-f-]{36}$/i.test(searchParams.event ?? "") ? searchParams.event : null);

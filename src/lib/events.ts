@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_noStore as noStore } from "next/cache";
 import { adminClient } from "@/lib/supabase/admin";
 
 export interface PublicEvent {
@@ -10,6 +11,7 @@ const COLS = "id,name,description,celebration_date,timezone,registration_open,re
 
 /** The event behind the shared /register link: ?event=<id>, otherwise the newest event with registration open. */
 export async function resolveRegistrationEvent(eventId?: string | null): Promise<PublicEvent | null> {
+  noStore();
   const db = adminClient();
   if (eventId) {
     const { data } = await db.from("events").select(COLS).eq("id", eventId).maybeSingle();
