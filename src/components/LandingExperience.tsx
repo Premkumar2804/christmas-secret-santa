@@ -1,11 +1,13 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Gift, Sparkles, LogIn, ShieldCheck } from "lucide-react";
+import { Gift, Sparkles, LogIn, ShieldCheck, Music, VolumeX } from "lucide-react";
 import { ChristmasScene } from "./3d/ChristmasScene";
 import { ChristmasTree } from "./3d/ChristmasTree";
 import { GiftBox3D } from "./3d/GiftBox3D";
 import { CountdownTimer } from "./CountdownTimer";
+import { startChristmasSong, stopChristmasSong, toggleChristmasSong } from "@/lib/sound";
 
 interface LandingExperienceProps {
   eventName: string | null;
@@ -22,6 +24,20 @@ const SHOWCASE_GIFTS: { pos: [number, number, number]; rot: number; theme: "red"
 ];
 
 export function LandingExperience({ eventName, celebrationIso }: LandingExperienceProps) {
+  const [musicOn, setMusicOn] = useState(false);
+
+  useEffect(() => {
+    const startOnce = () => {
+      startChristmasSong();
+      setMusicOn(true);
+    };
+    window.addEventListener("pointerdown", startOnce, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", startOnce);
+      stopChristmasSong();
+    };
+  }, []);
+
   return (
     <main className="relative min-h-screen w-full overflow-hidden bg-midnight text-snow">
       {/* Full-Screen 3D Christmas Environment */}
@@ -54,6 +70,14 @@ export function LandingExperience({ eventName, celebrationIso }: LandingExperien
           <span className="font-display text-sm tracking-[0.2em] text-gold">SECRET SANTA</span>
         </div>
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setMusicOn(toggleChristmasSong())}
+            className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-midnight/75 px-3.5 py-1.5 text-xs font-medium text-gold backdrop-blur transition hover:border-gold"
+          >
+            {musicOn ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            {musicOn ? "Music On" : "Play Music"}
+          </button>
           <Link
             href="/admin/events"
             className="hidden items-center gap-1.5 rounded-full border border-gold/30 bg-midnight/70 px-3.5 py-1.5 text-xs text-snow/80 backdrop-blur transition hover:border-gold hover:text-gold sm:inline-flex"

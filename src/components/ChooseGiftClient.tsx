@@ -8,7 +8,7 @@ import { ArrowLeft, CheckCircle2, Gift, Volume2, VolumeX, Sparkles } from "lucid
 import { ChristmasScene } from "./3d/ChristmasScene";
 import { ChristmasTree } from "./3d/ChristmasTree";
 import { GiftBox3D } from "./3d/GiftBox3D";
-import { playGiftSelectSound } from "@/lib/sound";
+import { playGiftSelectSound, startChristmasSong, stopChristmasSong } from "@/lib/sound";
 
 interface GiftItem {
   number: number;
@@ -173,7 +173,14 @@ export function ChooseGiftClient() {
 
         <button
           type="button"
-          onClick={() => setMuted((m) => !m)}
+          onClick={() => {
+            setMuted((m) => {
+              const next = !m;
+              if (next) stopChristmasSong();
+              else startChristmasSong();
+              return next;
+            });
+          }}
           aria-label={muted ? "Unmute sound" : "Mute sound"}
           className="rounded-full border border-gold/40 bg-midnight/80 p-2 text-gold backdrop-blur transition hover:border-gold"
         >

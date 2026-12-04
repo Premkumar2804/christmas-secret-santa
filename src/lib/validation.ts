@@ -45,6 +45,19 @@ export type EventCreateInput = z.infer<typeof eventCreateSchema>;
 export const eventActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set_registration_open"), value: z.boolean() }),
   z.object({ action: z.literal("set_selection_open"), value: z.boolean() }),
+  z.object({ action: z.literal("reopen_registration") }),
+  z.object({
+    action: z.literal("update_event"),
+    name: trimmed(3, 120),
+    description: z.string().trim().max(2000).optional(),
+    celebrationDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    timezone: z.string().default("Asia/Kolkata").refine(isValidTimezone, "Unknown timezone"),
+    registrationOpensAt: localDateTime,
+    registrationClosesAt: localDateTime,
+    selectionOpensAt: localDateTime,
+    selectionClosesAt: localDateTime,
+    profileLockAt: localDateTime,
+  }),
 ]);
 
 export const idSchema = z.string().uuid();

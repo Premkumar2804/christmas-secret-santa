@@ -6,7 +6,7 @@ import { ChristmasScene } from "./3d/ChristmasScene";
 import { GiftBox3D, type RevealStage } from "./3d/GiftBox3D";
 import { CountdownTimer } from "./CountdownTimer";
 import { ConfettiBurst } from "./ConfettiBurst";
-import { playRevealFanfare } from "@/lib/sound";
+import { playRevealFanfare, startChristmasSong, stopChristmasSong } from "@/lib/sound";
 import { browserClient } from "@/lib/supabase/browser";
 
 interface DashboardData {
@@ -194,7 +194,14 @@ export function DashboardClient() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              onClick={() => {
+                setMuted((m) => {
+                  const next = !m;
+                  if (next) stopChristmasSong();
+                  else startChristmasSong();
+                  return next;
+                });
+              }}
               className="rounded-full border border-gold/30 p-2 text-gold hover:border-gold"
               aria-label="Toggle sound"
             >

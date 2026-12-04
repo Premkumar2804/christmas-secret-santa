@@ -1,7 +1,24 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { utcToZonedLocal } from "@/lib/time";
 
-type Ev = { id: string; name: string; celebration_date: string; timezone: string; registration_open: boolean; selection_open: boolean; finalized_at: string | null; participants: number; selections: number };
+type Ev = {
+  id: string;
+  name: string;
+  description?: string | null;
+  celebration_date: string;
+  timezone: string;
+  registration_opens_at?: string | null;
+  registration_closes_at?: string | null;
+  selection_opens_at?: string | null;
+  selection_closes_at?: string | null;
+  profile_lock_at?: string | null;
+  registration_open: boolean;
+  selection_open: boolean;
+  finalized_at: string | null;
+  participants: number;
+  selections: number;
+};
 type Part = { id: string; name: string; email: string; city: string; state: string; status: string };
 type ImportErr = { row: number; message: string };
 
@@ -89,7 +106,32 @@ function EventCard({ ev, appUrl, reload, say }: { ev: Ev; appUrl: string; reload
     setBusy(true); const r = await fn(); setBusy(false);
     say(r.ok ? okMsg : r.data.error ?? "Failed."); reload(); if (parts) loadParts();
   };
-  const patch = (action: string, value: boolean) => api(`/api/admin/events/${ev.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, value }) });
+  const patch = (action: string, value?: boolean) => api(`/api/admin/events/${ev.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(value === undefined ? { action } : { action, value }) });
+  async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    await act(
+      () =>
+        api(`/api/admin/events/${ev.id}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            action: "update_event",
+            name: f.name,
+            description: f.description,
+            celebrationDate: f.celebrationDate,
+            timezone: f.timezone || "Asia/Kolkata",
+            registrationOpensAt: f.regOpen,
+            registrationClosesAt: f.regClose,
+            selectionOpensAt: f.selOpen,
+            selectionClosesAt: f.selClose,
+            profileLockAt: f.lock,
+          }),
+        }),
+      "Event updated.",
+    );
+  }
+  const toLocal = (iso?: string | null) => (iso ? utcToZonedLocal(iso, ev.timezone) : "");
   async function loadParts() { const r = await api(`/api/admin/events/${ev.id}/participants`); if (r.ok) setParts(r.data.participants); }
   async function upload(dry: boolean) {
     if (!file) return; setBusy(true);
@@ -117,6 +159,11 @@ function EventCard({ ev, appUrl, reload, say }: { ev: Ev; appUrl: string; reload
       <div className="flex flex-wrap gap-2">
         <button disabled={busy || !!ev.finalized_at} className={btn2} onClick={() => act(() => patch("set_registration_open", !ev.registration_open), ev.registration_open ? "Registration closed." : "Registration opened.")}>
           {ev.registration_open ? "Close registration" : "Open registration"}</button>
+        {ev.finalized_at && ev.selections === 0 && (
+          <button disabled={busy} className={btn2} onClick={() => confirm("Re-open registration? Existing gift boxes will be cleared until you finalize again.") && act(() => patch("reopen_registration"), "Registration re-opened.")}>
+            Re-open registration
+          </button>
+        )}
         <button disabled={busy || !!ev.finalized_at || ev.registration_open || ev.participants < 2} className={btn}
           onClick={() => confirm(`Finalize with ${ev.participants} participants? This generates ${ev.participants} gift boxes and cannot be undone.`) && act(() => api(`/api/admin/events/${ev.id}/finalize`, { method: "POST" }), "Event finalized. Gift boxes generated.")}>
           Finalize &amp; generate gifts</button>
@@ -124,6 +171,22 @@ function EventCard({ ev, appUrl, reload, say }: { ev: Ev; appUrl: string; reload
           {ev.selection_open ? "Close selection" : "Open selection"}</button>
         <button className={btn2} onClick={loadParts}>Show participants</button>
       </div>
+
+      <details className="rounded border border-gray-200 bg-gray-50 p-3">
+        <summary className="cursor-pointer text-sm font-medium">Edit event details &amp; dates</summary>
+        <form onSubmit={saveEdit} className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <label className="block text-xs md:col-span-2">Event name<input name="name" required minLength={3} defaultValue={ev.name} className={`${box} w-full`} /></label>
+          <label className="block text-xs">Christmas date<input name="celebrationDate" type="date" required defaultValue={ev.celebration_date} className={`${box} w-full`} /></label>
+          <label className="block text-xs md:col-span-3">Description<textarea name="description" rows={2} defaultValue={ev.description ?? ""} className={`${box} w-full`} /></label>
+          <label className="block text-xs">Timezone<input name="timezone" defaultValue={ev.timezone} className={`${box} w-full`} /></label>
+          <label className="block text-xs">Registration opens<input name="regOpen" type="datetime-local" defaultValue={toLocal(ev.registration_opens_at)} className={`${box} w-full`} /></label>
+          <label className="block text-xs">Registration closes<input name="regClose" type="datetime-local" defaultValue={toLocal(ev.registration_closes_at)} className={`${box} w-full`} /></label>
+          <label className="block text-xs">Profile edits lock at<input name="lock" type="datetime-local" defaultValue={toLocal(ev.profile_lock_at)} className={`${box} w-full`} /></label>
+          <label className="block text-xs">Selection opens<input name="selOpen" type="datetime-local" defaultValue={toLocal(ev.selection_opens_at)} className={`${box} w-full`} /></label>
+          <label className="block text-xs">Selection closes<input name="selClose" type="datetime-local" defaultValue={toLocal(ev.selection_closes_at)} className={`${box} w-full`} /></label>
+          <div className="md:col-span-3"><button disabled={busy} className={btn}>Save changes</button></div>
+        </form>
+      </details>
 
       {!ev.finalized_at && (
         <div className="space-y-2 rounded bg-gray-50 p-3">
