@@ -27,14 +27,18 @@ export function LandingExperience({ eventName, celebrationIso }: LandingExperien
   const [musicOn, setMusicOn] = useState(false);
 
   useEffect(() => {
-    const startOnce = (e: PointerEvent) => {
-      if ((e.target as HTMLElement | null)?.closest("[data-music-toggle]")) return;
+    const startOnce = (e?: Event) => {
+      if (e && (e.target as HTMLElement | null)?.closest("[data-music-toggle]")) return;
       startChristmasSong();
       setMusicOn(true);
     };
+    // Attempt immediate autoplay (works after in-app navigation or if browser permits)
+    startChristmasSong();
     window.addEventListener("pointerdown", startOnce, { once: true });
+    window.addEventListener("keydown", startOnce, { once: true });
     return () => {
       window.removeEventListener("pointerdown", startOnce);
+      window.removeEventListener("keydown", startOnce);
       stopChristmasSong();
     };
   }, []);
