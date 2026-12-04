@@ -15,6 +15,10 @@ function ParticipantsBody({ eventId }: { eventId: string }) {
   const [rows, setRows] = useState<ParticipantRow[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [credEmail, setCredEmail] = useState("");
+  const [credPassword, setCredPassword] = useState("");
+  const [credMsg, setCredMsg] = useState<string | null>(null);
+  const [credBusy, setCredBusy] = useState(false);
 
   useEffect(() => {
     if (!eventId) return;
@@ -25,12 +29,69 @@ function ParticipantsBody({ eventId }: { eventId: string }) {
       .finally(() => setLoading(false));
   }, [eventId]);
 
+  async function saveCredentials(e: React.FormEvent) {
+    e.preventDefault();
+    setCredBusy(true);
+    setCredMsg(null);
+    const res = await fetch(`/api/admin/events/${eventId}/participants/credentials`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: credEmail.trim().toLowerCase(), password: credPassword }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setCredBusy(false);
+    if (res.ok) {
+      setCredMsg(`Login ${d.mode === "created" ? "created" : "updated"} for ${d.email}. They can now sign in at /login.`);
+      setCredEmail("");
+      setCredPassword("");
+    } else {
+      setCredMsg(d.error ?? "Could not save login credentials.");
+    }
+  }
+
   const filtered = rows.filter((r) =>
     [r.name, r.email, r.city, r.state].some((v) => v?.toLowerCase().includes(query.toLowerCase())),
   );
 
   return (
     <div className="space-y-4">
+      {/* Admin: Create or Set User Email & Password */}
+      <form onSubmit={saveCredentials} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Create / Set User Login (Email &amp; Password)</h2>
+          <p className="text-xs text-slate-500">
+            Enter a participant&apos;s email and password so they can log in directly at /login (or register on /register if new).
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="email"
+            required
+            placeholder="participant@company.com"
+            value={credEmail}
+            onChange={(e) => setCredEmail(e.target.value)}
+            className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+          />
+          <input
+            type="password"
+            required
+            minLength={6}
+            placeholder="Password (min 6 chars)"
+            value={credPassword}
+            onChange={(e) => setCredPassword(e.target.value)}
+            className="min-w-[180px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={credBusy}
+            className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+          >
+            {credBusy ? "Saving..." : "Save Login"}
+          </button>
+        </div>
+        {credMsg && <p className="text-xs font-medium text-emerald-700">{credMsg}</p>}
+      </form>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <input
           type="search"

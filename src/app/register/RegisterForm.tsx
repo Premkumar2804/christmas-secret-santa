@@ -62,7 +62,12 @@ export default function RegisterForm({ eventId, eventName, email, registered, lo
 }
 
 function SignInGate({ eventId }: { eventId: string }) {
-  const [email, setEmail] = useState(""); const [sent, setSent] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  /* TEMPORARY HOLD: Google OAuth (uncomment when ready to re-enable)
   async function google() {
     setErr(null);
     const { error } = await browserClient().auth.signInWithOAuth({
@@ -71,16 +76,35 @@ function SignInGate({ eventId }: { eventId: string }) {
     });
     if (error) setErr("Could not start Google sign-in.");
   }
-  async function go(e: React.FormEvent) {
-    e.preventDefault(); setErr(null);
-    const { error } = await browserClient().auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: { emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(`/register?event=${eventId}`)}` },
+  */
+
+  async function createAndSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    setBusy(true);
+    const cleanEmail = email.trim().toLowerCase();
+
+    const res = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: cleanEmail, password }),
     });
-    if (error) setErr("Could not send the email. Check the address and try again."); else setSent(true);
+    const body = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      setBusy(false);
+      return setErr(body.error ?? "Could not create account.");
+    }
+
+    const { error } = await browserClient().auth.signInWithPassword({ email: cleanEmail, password });
+    setBusy(false);
+    if (error) return setErr(error.message);
+    location.assign(`/register?event=${encodeURIComponent(eventId)}`);
   }
-  return sent ? <p className="text-gold">Check your inbox and click the link to continue registering.</p> : (
+
+  return (
     <div className="space-y-4">
+      {/* TEMPORARY HOLD: Google OAuth button
       <button
         type="button"
         onClick={google}
@@ -88,17 +112,47 @@ function SignInGate({ eventId }: { eventId: string }) {
       >
         Continue with Google
       </button>
-      <div className="flex items-center gap-3 text-xs text-snow/45">
-        <span className="h-px flex-1 bg-gold/25" />
-        OR
-        <span className="h-px flex-1 bg-gold/25" />
-      </div>
-      <form onSubmit={go} className="space-y-3">
-        <p className="text-sm text-snow/80">Or confirm your email. We&apos;ll send you a sign-in link.</p>
-        <input className={input} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />
-        <button className="w-full rounded bg-xred py-2 font-medium">Email me a link</button>
-      {err && <p className="text-sm text-red-300">{err}</p>}
+      */}
+      <form onSubmit={createAndSignIn} className="space-y-3">
+        <p className="text-sm text-snow/80">
+          First time here? Create your login email &amp; password to register.
+        </p>
+        <label className="block text-sm">
+          Work email
+          <input
+            className={input}
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+          />
+        </label>
+        <label className="block text-sm">
+          Create password (min 6 characters)
+          <input
+            className={input}
+            type="password"
+            required
+            minLength={6}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+          />
+        </label>
+        <button disabled={busy} className="w-full rounded bg-xred py-2.5 font-medium disabled:opacity-60">
+          {busy ? "Creating account..." : "Continue to Registration"}
+        </button>
+        {err && <p className="text-sm text-red-300">{err}</p>}
       </form>
+      <p className="text-xs text-snow/70">
+        Already have an account?{" "}
+        <a href={`/login?next=${encodeURIComponent(`/register?event=${eventId}`)}`} className="text-gold underline">
+          Sign in with your password
+        </a>
+      </p>
     </div>
   );
 }

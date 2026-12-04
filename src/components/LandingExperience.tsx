@@ -85,7 +85,7 @@ export function LandingExperience({ eventName, celebrationIso }: LandingExperien
             {musicOn ? "Music On" : "Play Music"}
           </button>
           <Link
-            href="/admin/events"
+            href="/admin"
             className="hidden items-center gap-1.5 rounded-full border border-gold/30 bg-midnight/70 px-3.5 py-1.5 text-xs text-snow/80 backdrop-blur transition hover:border-gold hover:text-gold sm:inline-flex"
           >
             <ShieldCheck className="h-3.5 w-3.5 text-gold" />
