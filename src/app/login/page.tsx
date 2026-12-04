@@ -20,14 +20,14 @@ function LoginForm() {
       options: { emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
     setBusy(false);
-    if (error) return setMsg("Could not send the email. Check the address and try again.");
+    if (error) return setMsg(`Could not send email: ${error.message}`);
     setStage("code"); setMsg("Check your inbox: click the link, or type the 6-digit code below.");
   }
   async function verify(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg(null);
     const { error } = await browserClient().auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email" });
     setBusy(false);
-    if (error) return setMsg("That code is not valid. Try again or request a new one.");
+    if (error) return setMsg(`Invalid code: ${error.message}`);
     location.assign(next);
   }
 
@@ -37,7 +37,7 @@ function LoginForm() {
       provider: "google",
       options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
-    if (error) { setBusy(false); setMsg("Could not start Google sign-in."); }
+    if (error) { setBusy(false); setMsg(`Google sign-in failed: ${error.message}`); }
   }
 
   const input = "w-full rounded border border-gold/40 bg-midnight px-3 py-2 text-snow outline-none focus:border-gold";
