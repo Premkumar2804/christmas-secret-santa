@@ -1,5 +1,5 @@
 {
   "crons": [
-    { "path": "/api/cron/reveal-tick", "schedule": "*/5 * * * *" }
+    { "path": "/api/cron/reveal-tick", "schedule": "0 0 * * *" }
   ]
 }
