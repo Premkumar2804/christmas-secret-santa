@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageCircle, X, Send, Camera, User } from "lucide-react";
 import { browserClient } from "@/lib/supabase/browser";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 
 interface ChatMessage {
   id: string;
@@ -38,11 +39,14 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
   const [allowed, setAllowed] = useState<boolean>(true);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [unread, setUnread] = useState(0);
+  const [hasUnread, setHasUnread] = useState(false);
+  const [typingAliases, setTypingAliases] = useState<Record<string, number>>({});
   const [showProfileEdit, setShowProfileEdit] = useState(false);
   const [aliasDraft, setAliasDraft] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const lastTypingSentRef = useRef<number>(0);
 
   const loadChat = useCallback(async () => {
     const q = eventId ? `?event=${encodeURIComponent(eventId)}` : "";
@@ -66,7 +70,24 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
     loadChat();
   }, [loadChat]);
 
-  // WebSocket Realtime subscription via Supabase Realtime
+  // Prune expired typing indicators every second
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setTypingAliases((prev) => {
+        const next: Record<string, number> = {};
+        let changed = false;
+        for (const [alias, exp] of Object.entries(prev)) {
+          if (exp > now) next[alias] = exp;
+          else changed = true;
+        }
+        return changed ? next : prev;
+      });
+    }, 800);
+    return () => clearInterval(timer);
+  }, []);
+
+  // WebSocket Realtime subscription (messages + typing broadcast)
   useEffect(() => {
     if (!resolvedEventId) return;
     const sb = browserClient();
@@ -89,6 +110,12 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
             message: string;
             created_at: string;
           };
+          setTypingAliases((prev) => {
+            if (!(row.alias_name in prev)) return prev;
+            const next = { ...prev };
+            delete next[row.alias_name];
+            return next;
+          });
           setMessages((prev) => {
             if (prev.some((m) => m.id === row.id)) return prev;
             return [
@@ -104,20 +131,27 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
             ];
           });
           if (!open && row.sender_user_id !== myUserId) {
-            setUnread((u) => u + 1);
+            setHasUnread(true);
           }
         },
       )
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        const p = payload as { userId?: string; aliasName?: string } | undefined;
+        if (!p?.aliasName || p.userId === myUserId) return;
+        setTypingAliases((prev) => ({ ...prev, [p.aliasName!]: Date.now() + 3000 }));
+      })
       .subscribe();
 
+    channelRef.current = channel;
     return () => {
+      channelRef.current = null;
       sb.removeChannel(channel);
     };
   }, [resolvedEventId, myUserId, open]);
 
   useEffect(() => {
     if (open) {
-      setUnread(0);
+      setHasUnread(false);
       setTimeout(() => {
         listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
       }, 60);
@@ -125,6 +159,17 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
   }, [open, messages.length]);
 
   if (!allowed || !resolvedEventId) return null;
+
+  function emitTyping() {
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 1500) return;
+    lastTypingSentRef.current = now;
+    channelRef.current?.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId: myUserId, aliasName: myAlias },
+    });
+  }
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
@@ -180,20 +225,26 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
     }
   }
 
+  const activeTypers = Object.keys(typingAliases);
+
   return (
     <div className="fixed bottom-5 right-5 z-40">
-      {/* Floating Chat Button */}
+      {/* Floating Chat Button with Read/Unread Dot */}
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setOpen(true);
+            setHasUnread(false);
+          }}
           aria-label="Open Secret Santa Group Chat"
           className="relative flex h-14 w-14 items-center justify-center rounded-full border border-gold/60 bg-xgreen text-gold shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition hover:scale-105"
         >
           <MessageCircle className="h-6 w-6" />
-          {unread > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-xred px-1 text-[11px] font-bold text-snow">
-              {unread}
+          {hasUnread && (
+            <span className="absolute right-0.5 top-0.5 flex h-3.5 w-3.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-xred opacity-80" />
+              <span className="relative inline-flex h-3.5 w-3.5 rounded-full border-2 border-midnight bg-xred" />
             </span>
           )}
         </button>
@@ -201,7 +252,7 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
 
       {/* WhatsApp-style Group Chat Drawer */}
       {open && (
-        <div className="flex h-[480px] w-[340px] flex-col overflow-hidden rounded-2xl border border-gold/40 bg-[#0D1816] text-snow shadow-2xl sm:w-[370px]">
+        <div className="flex h-[480px] w-[calc(100vw-2.5rem)] max-w-[370px] flex-col overflow-hidden rounded-2xl border border-gold/40 bg-[#0D1816] text-snow shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-gold/25 bg-xgreen px-4 py-3">
             <div className="flex items-center gap-2.5">
@@ -214,7 +265,9 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
               )}
               <div>
                 <p className="text-sm font-semibold text-snow">Secret Santa Chat</p>
-                <p className="text-[11px] text-gold/90">You: {myAlias}</p>
+                <p className="text-[11px] text-gold/90">
+                  {activeTypers.length > 0 ? `${activeTypers[0]} is typing...` : `You: ${myAlias}`}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -255,7 +308,7 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
                   value={aliasDraft}
                   onChange={(e) => setAliasDraft(e.target.value)}
                   placeholder="Your fun chat alias..."
-                  className="flex-1 rounded-lg border border-gold/30 bg-[#0D1816] px-2.5 py-1 text-xs text-snow outline-none focus:border-gold"
+                  className="flex-1 rounded-lg border border-gold/30 bg-[#0D1816] px-2.5 py-1.5 text-[16px] text-snow outline-none focus:border-gold sm:text-xs"
                 />
                 <button
                   type="submit"
@@ -288,8 +341,8 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
                   <div
                     className={`max-w-[78%] rounded-2xl px-3 py-2 text-xs shadow ${
                       m.isMine
-                        ? "rounded-br-sm bg-xgreen text-snow border border-gold/30"
-                        : "rounded-bl-sm bg-[#162623] text-snow border border-white/10"
+                        ? "rounded-br-sm border border-gold/30 bg-xgreen text-snow"
+                        : "rounded-bl-sm border border-white/10 bg-[#162623] text-snow"
                     }`}
                   >
                     {!m.isMine && <p className="mb-0.5 text-[10px] font-semibold text-gold">{m.aliasName}</p>}
@@ -301,25 +354,42 @@ export function FloatingGroupChat({ eventId }: { eventId?: string }) {
                 </div>
               ))
             )}
+
+            {/* WhatsApp-style Typing Bubble */}
+            {activeTypers.length > 0 && (
+              <div className="flex items-end gap-2 justify-start">
+                <div className="rounded-2xl rounded-bl-sm border border-white/10 bg-[#162623] px-3 py-2 text-xs text-snow">
+                  <p className="mb-1 text-[10px] font-semibold text-gold">{activeTypers.join(", ")}</p>
+                  <div className="flex items-center gap-1 py-0.5">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gold [animation-delay:-0.3s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gold [animation-delay:-0.15s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-gold" />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Input */}
+          {/* Input (16px font size on mobile prevents iOS/Android auto-zoom) */}
           <form onSubmit={sendMessage} className="flex items-center gap-2 border-t border-gold/20 bg-midnight p-2.5">
             <input
               type="text"
               maxLength={1000}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (e.target.value.trim()) emitTyping();
+              }}
               placeholder="Type a funny message..."
-              className="flex-1 rounded-full border border-gold/30 bg-[#0D1816] px-3.5 py-2 text-xs text-snow outline-none focus:border-gold"
+              className="flex-1 rounded-full border border-gold/30 bg-[#0D1816] px-3.5 py-2 text-[16px] text-snow outline-none focus:border-gold sm:text-xs"
             />
             <button
               type="submit"
               disabled={sending || !text.trim()}
               aria-label="Send message"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-gold text-midnight transition hover:opacity-90 disabled:opacity-40"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold text-midnight transition hover:opacity-90 disabled:opacity-40"
             >
-              <Send className="h-3.5 w-3.5" />
+              <Send className="h-4 w-4" />
             </button>
           </form>
         </div>
