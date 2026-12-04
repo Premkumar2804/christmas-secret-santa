@@ -73,16 +73,16 @@ export function AdminShell({
   }, [reloadEvents]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white px-6 py-3">
+    <div className="min-h-screen bg-slate-100/80 text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 px-6 py-3.5 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-xred text-gold">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-xred to-[#751223] text-gold shadow-sm">
               <Gift className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-slate-900">Secret Santa Admin</p>
-              <p className="text-xs text-slate-500">{title}</p>
+              <p className="text-sm font-bold tracking-tight text-slate-900">Secret Santa Admin</p>
+              <p className="text-xs font-medium text-slate-500">{title}</p>
             </div>
           </div>
 
@@ -93,7 +93,7 @@ export function AdminShell({
                 <select
                   value={eventId}
                   onChange={(e) => setEventId(e.target.value)}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-900 shadow-sm outline-none focus:border-slate-400"
                 >
                   {events.map((ev) => (
                     <option key={ev.id} value={ev.id}>
@@ -105,14 +105,14 @@ export function AdminShell({
             )}
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
             >
               Participant View <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
 
-        <nav className="mx-auto mt-3 flex max-w-7xl gap-1 overflow-x-auto pb-1">
+        <nav className="mx-auto mt-3 flex max-w-7xl gap-1.5 overflow-x-auto pb-1">
           {NAV.map((item) => {
             const active = pathname === item.href;
             const Icon = item.icon;
@@ -120,8 +120,10 @@ export function AdminShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-xgreen text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
