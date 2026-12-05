@@ -111,10 +111,10 @@ export function ChristmasScene({
 
           {enableOrbit && (
             <OrbitControls
-              enablePan={false}
-              minDistance={4.2}
-              maxDistance={14}
-              minPolarAngle={Math.PI / 5}
+              enablePan={true}
+              minDistance={4.0}
+              maxDistance={22}
+              minPolarAngle={Math.PI / 6}
               maxPolarAngle={Math.PI / 2.12}
               autoRotate={false}
             />

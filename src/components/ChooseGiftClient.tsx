@@ -227,7 +227,7 @@ export function ChooseGiftClient() {
       {/* Quick Number Bar at Bottom (spaced away from floating chat icon) */}
       {data && data.gifts.length > 0 && (
         <div className="fixed bottom-4 left-3 right-20 z-20 mx-auto max-w-4xl sm:inset-x-0 sm:px-4">
-          <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-gold/30 bg-midnight/90 p-2.5 backdrop-blur-md shadow-2xl sm:gap-2 sm:p-3">
+          <div className="flex max-h-28 flex-wrap items-center justify-center gap-1.5 overflow-y-auto rounded-2xl border border-gold/30 bg-midnight/90 p-2.5 backdrop-blur-md shadow-2xl sm:max-h-36 sm:gap-2 sm:p-3">
             <span className="mr-2 hidden items-center gap-1.5 text-xs text-gold/80 sm:inline-flex">
               <Sparkles className="h-3.5 w-3.5" />
               Click a 3D box or pick a number:
