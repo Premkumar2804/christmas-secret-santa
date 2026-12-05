@@ -31,31 +31,26 @@ interface GiftBoardResponse {
   gifts: GiftItem[];
 }
 
-function giftPosition(index: number, total: number): [number, number, number] {
-  const ringCapacity = 10;
-  const ring = Math.floor(index / ringCapacity);
-  const idxInRing = index % ringCapacity;
-  const countInRing = Math.min(ringCapacity, total - ring * ringCapacity);
-  const radius = 3.2 + ring * 1.65;
-  const span = Math.PI * 1.35;
-  const startAngle = -span / 2;
-  const angle = countInRing === 1 ? 0 : startAngle + (idxInRing / (countInRing - 1)) * span;
-  return [Math.sin(angle) * radius, 0, Math.cos(angle) * radius + 0.6];
+function giftPosition(index: number, total: number, cols: number): [number, number, number] {
+  const row = Math.floor(index / cols);
+  const col = index % cols;
+  const countInRow = Math.min(cols, total - row * cols);
+  const xSpacing = cols <= 3 ? 1.55 : 1.75;
+  const zSpacing = 1.7;
+  const x = (col - (countInRow - 1) / 2) * xSpacing;
+  const z = 1.1 + row * zSpacing;
+  return [x, 0, z];
 }
 
 function CameraFocusRig({ target }: { target: [number, number, number] | null }) {
   const { camera } = useThree();
-  const defaultPos = useRef(new THREE.Vector3(0, 3.8, 9.8));
 
   useFrame((_, delta) => {
+    if (!target) return; // Never fight OrbitControls when no gift is focused
     const dt = Math.min(delta, 0.05);
-    if (target) {
-      const desired = new THREE.Vector3(target[0] * 0.65, 1.85, target[2] + 3.1);
-      camera.position.lerp(desired, dt * 3.5);
-      camera.lookAt(target[0], 0.45, target[2]);
-    } else {
-      camera.position.lerp(defaultPos.current, dt * 2.2);
-    }
+    const desired = new THREE.Vector3(target[0] * 0.65, 1.85, target[2] + 3.1);
+    camera.position.lerp(desired, dt * 3.5);
+    camera.lookAt(target[0], 0.45, target[2]);
   });
   return null;
 }
@@ -68,6 +63,14 @@ export function ChooseGiftClient() {
   const [focusedGift, setFocusedGift] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 640);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
 
   const loadBoard = useCallback(async () => {
     try {
@@ -95,11 +98,12 @@ export function ChooseGiftClient() {
   const positions = useMemo(() => {
     if (!data) return new Map<number, [number, number, number]>();
     const map = new Map<number, [number, number, number]>();
+    const cols = isMobile ? 3 : 5;
     data.gifts.forEach((g, idx) => {
-      map.set(g.number, giftPosition(idx, data.gifts.length));
+      map.set(g.number, giftPosition(idx, data.gifts.length, cols));
     });
     return map;
-  }, [data]);
+  }, [data, isMobile]);
 
   const handleGiftClick = (num: number) => {
     if (!data?.event.canSelect || data.myGiftNumber !== null) return;
@@ -135,9 +139,9 @@ export function ChooseGiftClient() {
     <main className="relative min-h-screen w-full overflow-hidden bg-midnight text-snow">
       {/* 3D Scene */}
       <div className="absolute inset-0 z-0">
-        <ChristmasScene cameraPosition={[0, 3.8, 9.8]} fov={45} enableOrbit={!focusedGift}>
+        <ChristmasScene cameraPosition={isMobile ? [0, 4.6, 11.5] : [0, 4.0, 9.8]} fov={46} enableOrbit={!focusedGift}>
           <CameraFocusRig target={focusedPos} />
-          <ChristmasTree position={[0, 0, -1.8]} scale={0.95} />
+          <ChristmasTree position={[0, 0, -2.2]} scale={0.92} />
           {(data?.gifts ?? []).map((g) => {
             const pos = positions.get(g.number) ?? [0, 0, 0];
             return (
@@ -145,7 +149,7 @@ export function ChooseGiftClient() {
                 key={g.number}
                 number={g.number}
                 position={pos}
-                scale={0.78}
+                scale={isMobile ? 0.72 : 0.78}
                 taken={g.taken}
                 mine={g.mine}
                 selected={focusedGift === g.number}
@@ -158,18 +162,21 @@ export function ChooseGiftClient() {
       </div>
 
       {/* Top HUD */}
-      <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+      <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between gap-2 bg-midnight/60 px-3 py-3 backdrop-blur-sm sm:bg-transparent sm:px-6 sm:py-4 sm:backdrop-blur-none">
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-midnight/80 px-4 py-1.5 text-xs font-medium text-gold backdrop-blur transition hover:bg-gold hover:text-midnight"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-gold/40 bg-midnight/85 px-3 py-1.5 text-xs font-medium text-gold backdrop-blur transition hover:bg-gold hover:text-midnight sm:px-4"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Dashboard
+          <span className="hidden sm:inline">Dashboard</span>
+          <span className="sm:hidden">Back</span>
         </Link>
 
-        <div className="text-center">
-          <p className="text-[11px] uppercase tracking-[0.22em] text-gold/80">{data?.event.name ?? "Secret Santa"}</p>
-          <h1 className="font-display text-lg font-semibold text-snow sm:text-xl">Choose Your Gift Box</h1>
+        <div className="min-w-0 flex-1 text-center">
+          <p className="truncate text-[10px] uppercase tracking-[0.18em] text-gold/85 sm:text-[11px]">
+            {data?.event.name ?? "Secret Santa"}
+          </p>
+          <h1 className="truncate font-display text-sm font-semibold text-snow sm:text-xl">Choose Your Gift Box</h1>
         </div>
 
         <button
@@ -217,10 +224,10 @@ export function ChooseGiftClient() {
         )}
       </div>
 
-      {/* Quick Number Bar at Bottom (accessible & mobile-friendly) */}
+      {/* Quick Number Bar at Bottom (spaced away from floating chat icon) */}
       {data && data.gifts.length > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-20 mx-auto max-w-4xl px-4">
-          <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-gold/30 bg-midnight/85 p-3 backdrop-blur-md shadow-2xl">
+        <div className="fixed bottom-4 left-3 right-20 z-20 mx-auto max-w-4xl sm:inset-x-0 sm:px-4">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-gold/30 bg-midnight/90 p-2.5 backdrop-blur-md shadow-2xl sm:gap-2 sm:p-3">
             <span className="mr-2 hidden items-center gap-1.5 text-xs text-gold/80 sm:inline-flex">
               <Sparkles className="h-3.5 w-3.5" />
               Click a 3D box or pick a number:
